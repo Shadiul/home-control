@@ -102,89 +102,78 @@ public sealed class DeviceHub : IDisposable
         ListChanged?.Invoke();
     }
 
-    /// <param name="NeedDetails">Found, but the user has to provide something first.</param>
-    public sealed record FindResult(List<DeviceSession> Added, List<DeviceSession> Moved,
-                                    List<FoundDevice> Failed, List<FoundDevice> NeedDetails)
-    {
-        /// <summary>The result as a sentence or two for the user.</summary>
-        public string Describe(DeviceHub hub)
-        {
-            static string Count(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";
-            var parts = new List<string>();
-            foreach (var kind in Added.GroupBy(s => s.Kind))
-                parts.Add("Added " + kind.Key switch
-                {
-                    Kinds.Light => Count(kind.Count(), "light", "lights"),
-                    Kinds.Climate => Count(kind.Count(), "air conditioner", "air conditioners"),
-                    _ => Count(kind.Count(), "device", "devices"),
-                } + ".");
-            if (Moved.Count > 0) parts.Add($"Updated {Count(Moved.Count, "address", "addresses")}.");
-            if (Failed.Count > 0) parts.Add($"Couldn't pair with {string.Join(", ", Failed.Select(f => f.Address))}.");
-            if (parts.Count == 0)
-                parts.Add(hub.Sessions.Count == 0 && NeedDetails.Count == 0
-                    ? "No devices answered. Check they're on the same network as this PC."
-                    : "Nothing new to add.");
-            foreach (var f in NeedDetails)
-                parts.Add($"Also heard a {hub.Drivers.First(d => d.Id == f.Driver).Name} device at {f.Address} that needs {f.Needs} first. Its device ID is {f.HardwareId}.");
-            return string.Join(" ", parts);
-        }
-    }
+    /// <summary>A device that answered a search.</summary>
+    /// <param name="Saved">It's already here as this one.</param>
+    /// <param name="Was">It's probably this saved one, paired again: it answers at its address, with another ID.</param>
+    public sealed record Candidate(FoundDevice Found, DeviceSession? Saved, DeviceSession? Was);
+
+    /// <param name="Moved">Saved devices the router gave another address, now updated.</param>
+    /// <param name="NotHeard">Saved devices of this brand that didn't answer.</param>
+    public sealed record SearchResult(IReadOnlyList<Candidate> Devices, IReadOnlyList<DeviceSession> Moved, IReadOnlyList<DeviceSession> NotHeard);
 
     /// <summary>
-    /// Searches the home network with every driver: adds new devices that need nothing from the user, and
-    /// updates the address of saved ones the router moved.
+    /// Searches the home network for one brand's devices. Adds nothing, but updates the address of saved ones
+    /// the router moved.
     /// </summary>
-    public async Task<FindResult> FindAsync()
+    public async Task<SearchResult> SearchAsync(IDeviceDriver driver, CancellationToken ct = default)
     {
-        var result = new FindResult([], [], [], []);
-        var searches = Drivers.Select(async d =>
+        var known = config.Devices.Where(r => r.Driver == driver.Id).ToList();
+        var found = await Task.Run(() => driver.FindAsync(known, ct), ct);
+        ct.ThrowIfCancellationRequested();
+        var mine = sessions.Where(s => s.Record.Driver == driver.Id).ToList();
+        var notHeard = mine.Where(s => found.All(f => f.HardwareId != s.Record.HardwareId)).ToList();
+
+        var moved = new List<DeviceSession>();
+        var devices = new List<Candidate>();
+        foreach (var f in found)
         {
-            var known = config.Devices.Where(r => r.Driver == d.Id).ToList();
-            try
+            var saved = mine.FirstOrDefault(s => s.Record.HardwareId == f.HardwareId);
+            if (saved != null && saved.Record.Address != f.Address)
             {
-                return (Driver: d, Found: await Task.Run(() => d.FindAsync(known)));
+                saved.Record.Address = f.Address;
+                moved.Add(saved);
+                saved.Reconnect();
             }
-            catch (Exception e)
-            {
-                log($"Searching for {d.Name} devices failed: {e.Message}"); // the other brands still count
-                return (Driver: d, Found: []);
-            }
-        }).ToList();
-        foreach (var (driver, found) in await Task.WhenAll(searches))
-        {
-            foreach (var f in found)
-            {
-                var saved = config.Devices.FirstOrDefault(r => r.Driver == driver.Id && r.HardwareId == f.HardwareId);
-                if (saved != null)
-                {
-                    if (saved.Address == f.Address) continue;
-                    saved.Address = f.Address;
-                    if (sessions.FirstOrDefault(s => s.Record.Id == saved.Id) is not { } session) continue;
-                    result.Moved.Add(session);
-                    session.Reconnect();
-                }
-                else if (f.Needs != null) result.NeedDetails.Add(f);
-                else
-                {
-                    try
-                    {
-                        var record = await Task.Run(() => driver.AddAsync(f));
-                        config.Devices.Add(record);
-                        if (Open(record) is { } session) result.Added.Add(session);
-                    }
-                    catch (LedException)
-                    {
-                        result.Failed.Add(f);
-                    }
-                }
-            }
+            var was = saved == null && driver.PairingChangesId ? notHeard.FirstOrDefault(s => s.Record.Address == f.Address) : null;
+            devices.Add(new(f, saved, was));
         }
-        if (result.Added.Count > 0 || result.Moved.Count > 0)
+        if (moved.Count > 0)
         {
             Save();
             ListChanged?.Invoke();
         }
-        return result;
+        return new(devices, moved, notHeard);
+    }
+
+    /// <summary>Connects to a device that isn't saved yet and reads it, to be sure its details are right.</summary>
+    public async Task<DeviceState> TryAsync(DeviceRecord record, CancellationToken ct = default)
+    {
+        var driver = Drivers.First(d => d.Id == record.Driver);
+        using var link = driver.Connect(record);
+        if (link.Missing is { } missing) throw new LedException(missing);
+        return await Task.Run(() => link.ReadAsync(ct), ct);
+    }
+
+    /// <summary>
+    /// The saved device was paired again: it keeps its name and place, and takes the new ID, address and key.
+    /// Throws, and changes nothing, when it can't be saved.
+    /// </summary>
+    public void Replace(DeviceSession session, DeviceRecord fresh)
+    {
+        var before = new DeviceRecord { Driver = session.Record.Driver, Kind = session.Record.Kind };
+        before.TakeOver(session.Record);
+        session.Record.TakeOver(fresh);
+        try
+        {
+            config.Save();
+        }
+        catch
+        {
+            session.Record.TakeOver(before);
+            throw;
+        }
+        session.Reconnect();
+        ListChanged?.Invoke();
     }
 
     public void Dispose()

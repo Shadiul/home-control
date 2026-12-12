@@ -212,7 +212,7 @@ public sealed class GreeClient(AcConfig ac)
     }
 
     LedException NoReply() =>
-        new($"No reply from {ac.DisplayName} at {ac.Ip}. Check it has power and Wi-Fi, then try Settings > Find devices.");
+        new($"No reply from {ac.DisplayName} at {ac.Ip}. Check it has power and Wi-Fi, then try Settings > Check connections.");
 
     async Task RebindAsync(int rounds = 2)
     {

@@ -97,7 +97,7 @@ public class EngineTests
         var config = new AppConfig { IsDemo = true }; // never writes a file
         foreach (var id in saved) config.Devices.Add(driver.Record(id, "10.0.0.1"));
         var log = new List<string>();
-        using var hub = new DeviceHub(config, [driver, new FakeDriver("other") { SearchFails = new Exception("no network") }], ui.Post, log.Add);
+        using var hub = new DeviceHub(config, [driver, new FakeDriver("other")], ui.Post, log.Add);
         await test(hub, driver, config, log);
     });
 
@@ -113,31 +113,83 @@ public class EngineTests
     }, "a", "b", "c");
 
     [Fact]
-    public void Searching_adds_new_devices_and_updates_moved_ones() => Hub(async (hub, driver, config, log) =>
+    public void Searching_lists_devices_and_updates_moved_ones() => Hub(async (hub, driver, config, _) =>
     {
-        driver.OnNetwork.AddRange(
-        [
-            new("fake", Kinds.Light, "known", "", "10.0.0.9"),
-            new("fake", Kinds.Light, "new", "New one", "10.0.0.5"),
-            new("fake", Kinds.Light, "no", "refuses", "10.0.0.6"),
-            new("fake", Kinds.Other, "locked", "", "10.0.0.7", Needs: "its key"),
-        ]);
+        driver.OnNetwork.AddRange([new("fake", Kinds.Light, "known", "", "10.0.0.9"), new("fake", Kinds.Light, "new", "New one", "10.0.0.5")]);
         int listChanges = 0;
         hub.ListChanged += () => listChanges++;
-        var r = await hub.FindAsync();
+        var r = await hub.SearchAsync(driver);
 
-        Assert.Equal(["new"], r.Added.Select(s => s.Record.HardwareId));
+        Assert.Equal(["known", "new"], r.Devices.Select(c => c.Found.HardwareId));
+        Assert.Same(hub.Sessions[0], r.Devices[0].Saved);
+        Assert.Null(r.Devices[1].Saved);
         Assert.Equal(["known"], r.Moved.Select(s => s.Record.HardwareId));
-        Assert.Equal(["no"], r.Failed.Select(f => f.HardwareId));
-        Assert.Equal(["locked"], r.NeedDetails.Select(f => f.HardwareId));
-        Assert.Equal(["10.0.0.9", "10.0.0.5"], config.Devices.Select(d => d.Address));
+        Assert.Equal(["quiet"], r.NotHeard.Select(s => s.Record.HardwareId));
+        Assert.Equal(["10.0.0.9", "10.0.0.1"], config.Devices.Select(d => d.Address)); // nothing is added
         Assert.Equal((1, 1), (driver.Links["known"].Resets, listChanges));
-        Assert.Contains(log, l => l.Contains("no network")); // another brand's failure doesn't stop the search
+        Assert.Empty((await hub.SearchAsync(driver)).Moved);
+    }, "known", "quiet");
 
-        var again = await hub.FindAsync();
-        Assert.Empty(again.Added);
-        Assert.Empty(again.Moved);
-    }, "known");
+    [Fact]
+    public void A_device_paired_again_is_matched_by_its_address() => Hub(async (hub, driver, _, _) =>
+    {
+        driver.OnNetwork.Add(new("fake", Kinds.Light, "fresh", "", "10.0.0.1"));
+        Assert.Null((await hub.SearchAsync(driver)).Devices[0].Was); // this brand keeps its IDs, so it's another device
+
+        driver.PairingChangesId = true;
+        Assert.Same(hub.Sessions[0], (await hub.SearchAsync(driver)).Devices[0].Was);
+
+        driver.OnNetwork.Add(new("fake", Kinds.Light, "old", "", "10.0.0.1"));
+        Assert.Null((await hub.SearchAsync(driver)).Devices[0].Was); // the saved one is still there
+    }, "old");
+
+    [Fact]
+    public void Reconnecting_keeps_the_device_and_takes_the_new_details() => Hub(async (hub, driver, config, _) =>
+    {
+        var session = hub.Sessions[0];
+        hub.Rename(session, "Desk");
+        session.Record.Set("key", "old key");
+        session.Record.Set("extra", "gone after this");
+        string id = session.Id;
+        var fresh = new FoundDevice("fake", Kinds.Light, "new-id", "Bulb", "10.0.0.8", "its key") { Settings = new Dictionary<string, string> { ["version"] = "3.5" } }.ToRecord();
+        fresh.Set("key", "new key");
+        hub.Replace(session, fresh);
+
+        var r = Assert.Single(config.Devices);
+        Assert.Equal((id, "Desk", "new-id", "10.0.0.8", "new key", "3.5", ""), (r.Id, r.Name, r.HardwareId, r.Address, r.Get("key"), r.Get("version"), r.Get("extra")));
+        Assert.Equal(1, driver.Links["old"].Resets);
+        await Task.CompletedTask;
+    }, "old");
+
+    [Fact]
+    public void Trying_a_device_reads_it_without_saving_it() => Hub(async (hub, driver, config, _) =>
+    {
+        Assert.False((await hub.TryAsync(driver.Record("a", "10.0.0.2"))).On);
+        driver.NextFails = new LedException("Wrong key.");
+        Assert.Equal("Wrong key.", (await Assert.ThrowsAsync<LedException>(() => hub.TryAsync(driver.Record("b")))).Message);
+        Assert.Empty(config.Devices);
+        Assert.All(driver.Links.Values, l => Assert.True(l.Disposed));
+    });
+
+    [Fact]
+    public void Tuya_devices_with_another_protocol_are_turned_down_unless_the_cloud_is_used()
+    {
+        Assert.Null(TuyaDriver.Describe(new("a", "10.0.0.5", "3.5"), "local").Problem);
+        Assert.Contains("3.3", TuyaDriver.Describe(new("a", "10.0.0.5", "3.3"), "local").Problem);
+        Assert.Null(TuyaDriver.Describe(new("a", "10.0.0.5", "3.3"), "auto").Problem);
+    }
+
+    [Fact]
+    public void The_key_lookup_uses_the_account_in_settings()
+    {
+        var config = new AppConfig();
+        var lookup = new TuyaDriver(config).Lookup!;
+        Assert.False(lookup.Ready);
+        foreach (var f in lookup.Fields) lookup.SetField(f.Key, f.Options.Count > 0 ? "us" : "v-" + f.Key);
+        Assert.True(lookup.Ready);
+        Assert.Equal(("us", "v-api_key", "v-api_secret"), (config.Cloud.Region, config.Cloud.ApiKey, config.Cloud.ApiSecret));
+        Assert.All(lookup.Fields, f => Assert.StartsWith(f.Options.Count > 0 ? "us" : "v-", lookup.GetField(f.Key)));
+    }
 
     [Fact]
     public void Removing_one_device_keeps_the_others() => Hub((hub, _, config, _) =>

@@ -63,20 +63,22 @@ sealed class FakeLink : IDeviceLink
     public void Report(DeviceState st) => Reported?.Invoke(st);
     public void ChangeSettings() => SettingsChanged?.Invoke();
     public void Reset() => Resets++;
-    public void Dispose() { }
+    public bool Disposed;
+    public void Dispose() => Disposed = true;
 }
 
 sealed class FakeDriver(string id = "fake") : IDeviceDriver
 {
     public readonly List<FoundDevice> OnNetwork = [];
     public readonly Dictionary<string, FakeLink> Links = [];
-    public Exception? SearchFails;
+    public Exception? NextFails;
+    public bool PairingChangesId { get; set; }
 
     public string Id => id;
     public string Name => "Fake";
 
     public Task<IReadOnlyList<FoundDevice>> FindAsync(IReadOnlyList<DeviceRecord> known, CancellationToken ct = default) =>
-        SearchFails != null ? throw SearchFails : Task.FromResult<IReadOnlyList<FoundDevice>>(OnNetwork);
+        Task.FromResult<IReadOnlyList<FoundDevice>>(OnNetwork);
 
     public Task<DeviceRecord> AddAsync(FoundDevice f, CancellationToken ct = default) =>
         f.Name == "refuses" ? throw new LedException("No.") : Task.FromResult(Record(f.HardwareId, f.Address, f.Name));
@@ -84,5 +86,5 @@ sealed class FakeDriver(string id = "fake") : IDeviceDriver
     public DeviceRecord Record(string hardwareId, string address = "", string name = "") =>
         new() { Driver = id, Kind = Kinds.Light, HardwareId = hardwareId, Address = address, Name = name };
 
-    public IDeviceLink Connect(DeviceRecord device) => Links[device.HardwareId] = new FakeLink();
+    public IDeviceLink Connect(DeviceRecord device) => Links[device.HardwareId] = new FakeLink { Fail = NextFails };
 }

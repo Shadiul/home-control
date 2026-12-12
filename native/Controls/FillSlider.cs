@@ -149,10 +149,14 @@ public abstract partial class ValueSlider : UserControl
 /// <summary>
 /// A fill slider: the whole rounded pill is the slider. It fills from the left in the device's colour with a
 /// white grip at the edge of the fill, and can show an icon and name on the left and the value on the right.
+/// Nothing is drawn outside the pill, and the grip stays clear of its rounded ends.
 /// </summary>
 public sealed partial class FillSlider : ValueSlider
 {
-    readonly Border track, fill, grip, glow;
+    const double Radius = 14, GripWidth = 5;
+    /// <summary>From the pill's end to the middle of the grip, at the lowest and highest value.</summary>
+    const double Inset = 10.5;
+    readonly Border track, fill, grip;
     readonly Grid labels;
     readonly TextBlock name, valueLabel;
     readonly Microsoft.UI.Xaml.Shapes.Path[] icon = [];
@@ -160,14 +164,13 @@ public sealed partial class FillSlider : ValueSlider
     public FillSlider(string label, string? iconData = null, bool showText = true, double height = 48)
     {
         Height = height;
-        CornerRadius = new CornerRadius(14);
+        CornerRadius = new CornerRadius(Radius);
         AutomationProperties.SetName(this, label);
-        track = new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1) };
-        glow = new Border { HorizontalAlignment = HorizontalAlignment.Left, Opacity = 0, IsHitTestVisible = false };
-        fill = new Border { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(14, 0, 0, 14) };
+        track = new Border { CornerRadius = new CornerRadius(Radius), BorderThickness = new Thickness(1) };
+        fill = new Border { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(Radius) };
         grip = new Border
         {
-            Width = 5, Height = 24, CornerRadius = new CornerRadius(2.5), Background = Paint.Brush(0xFFFFFF),
+            Width = GripWidth, Height = 24, CornerRadius = new CornerRadius(GripWidth / 2), Background = Paint.Brush(0xFFFFFF),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
             BorderBrush = Paint.Brush(0, 0x26), BorderThickness = new Thickness(0.5),
         };
@@ -183,28 +186,20 @@ public sealed partial class FillSlider : ValueSlider
         left.Children.Add(name);
         labels = new Grid
         {
-            Padding = new Thickness(18, 0, 14, 0), IsHitTestVisible = false, Visibility = showText ? Visibility.Visible : Visibility.Collapsed,
+            Padding = new Thickness(18, 0, 20, 0), IsHitTestVisible = false, Visibility = showText ? Visibility.Visible : Visibility.Collapsed,
             Children = { left, valueLabel },
         };
-        // The fill and grip are clipped to the pill's rounded corners.
-        var clip = new Grid { CornerRadius = new CornerRadius(14), Children = { fill, grip } };
-        Content = new Grid { Background = Paint.Brush(0, 0), Children = { glow, track, clip, labels } };
+        Content = new Grid { Background = Paint.Brush(0, 0), Children = { track, fill, grip, labels } };
     }
 
-    /// <summary>Colours: the track (null: the tile surface), the fill, the text, and an optional glow round the fill.</summary>
-    public void SetColours(Palette p, Brush? trackBrush, Brush? fillBrush, Color text, Color? glowColour = null)
+    /// <summary>Colours: the track (null: the tile surface), the fill (null: none) and the text.</summary>
+    public void SetColours(Palette p, Brush? trackBrush, Brush? fillBrush, Color text)
     {
         track.Background = trackBrush ?? Palette.B(p.Tile);
         track.BorderBrush = Palette.B(trackBrush == null ? p.TileStroke : Paint.Hex(0xFFFFFF, 0x24));
         fill.Background = fillBrush;
         name.Foreground = valueLabel.Foreground = Palette.B(text);
         Draw.Tint(icon, text);
-        if (glowColour is { } g)
-        {
-            glow.Background = Draw.Vertical((0, Paint.WithAlpha(g, 0)), (0.5, Paint.WithAlpha(g, 0.4)), (1, Paint.WithAlpha(g, 0)));
-            glow.Opacity = 1;
-        }
-        else glow.Opacity = 0;
     }
 
     /// <summary>A fill that runs from a faint to a stronger version of a colour.</summary>
@@ -220,33 +215,40 @@ public sealed partial class FillSlider : ValueSlider
         }
     }
 
+    protected override (double Left, double Width) Track => (Inset, Math.Max(0, ActualWidth - 2 * Inset));
+
     protected override void Layout()
     {
-        double w = ActualWidth, x = w * Fraction;
-        fill.Width = Math.Max(0, x);
-        glow.Width = Math.Max(0, x + 10);
-        glow.Margin = new Thickness(-4, -8, 0, -8);
-        grip.Margin = new Thickness(Math.Max(6, x - 10), 0, 0, 0);
+        var (left, width) = Track;
+        double x = left + width * Fraction; // the middle of the grip
+        grip.Margin = new Thickness(x - GripWidth / 2, 0, 0, 0);
+        // Never narrower than its own two rounded ends.
+        fill.Width = Math.Min(ActualWidth, Math.Max(2 * Radius, x + Inset));
     }
 }
 
 /// <summary>
-/// The Light page's thick slider: a 16px rounded track that fills in a colour (with a glow), and a tall white
+/// The thick slider of the pages: a 16px rounded track that fills in a colour (with a soft glow), and a tall white
 /// handle with a coloured outline and bar. With no fill, the track itself can carry a gradient (warmth).
+/// The handle stops at the ends of the track, so it's never cut off.
 /// </summary>
 public sealed partial class ThickSlider : ValueSlider
 {
-    const double Thumb = 20;
-    readonly Border track, fill, glow, thumb, thumbBar, thumbShadow;
+    const double Thumb = 20, TrackHeight = 16;
+    readonly Border track, fill, thumb, thumbBar, thumbShadow;
     readonly Grid thumbHost;
+    /// <summary>The glow: the fill's shape a few times over, each a little larger and all faint, so it fades out evenly.</summary>
+    readonly Grid glow = new() { Height = TrackHeight, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
 
     public ThickSlider(string label)
     {
         Height = 44;
+        CornerRadius = new CornerRadius(Thumb / 2); // rounds the keyboard focus outline too
         AutomationProperties.SetName(this, label);
-        track = new Border { Height = 16, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center };
-        glow = new Border { Height = 36, CornerRadius = new CornerRadius(18), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-        fill = new Border { Height = 16, CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        track = new Border { Height = TrackHeight, CornerRadius = new CornerRadius(TrackHeight / 2), VerticalAlignment = VerticalAlignment.Center };
+        for (int spread = 1; spread <= 6; spread++) // above and below only: it stays within the track's length
+            glow.Children.Add(new Border { CornerRadius = new CornerRadius(TrackHeight / 2 + spread), Margin = new Thickness(0, -spread, 0, -spread) });
+        fill = new Border { Height = TrackHeight, CornerRadius = new CornerRadius(TrackHeight / 2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
         thumbShadow = new Border
         {
             Width = 34, Height = 50, CornerRadius = new CornerRadius(17), Margin = new Thickness(-7, -5, -7, -9),
@@ -263,7 +265,7 @@ public sealed partial class ThickSlider : ValueSlider
             Width = Thumb, Height = 36, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false, Children = { thumbShadow, thumb },
         };
-        Content = new Grid { Background = Paint.Brush(0, 0), Children = { track, glow, fill, thumbHost } };
+        Content = new Grid { Background = Paint.Brush(0, 0), Children = { glow, track, fill, thumbHost } };
     }
 
     /// <summary>trackBrush: the empty track (or the whole gradient); fillBrush null for none; ring: the handle's colour.</summary>
@@ -272,18 +274,19 @@ public sealed partial class ThickSlider : ValueSlider
         track.Background = trackBrush;
         fill.Background = fillBrush;
         fill.Visibility = fillBrush == null ? Visibility.Collapsed : Visibility.Visible;
-        glow.Background = glowColour is { } g
-            ? Draw.Vertical((0, Paint.WithAlpha(g, 0)), (0.5, Paint.WithAlpha(g, 0.45)), (1, Paint.WithAlpha(g, 0)))
-            : null;
+        glow.Visibility = glowColour == null ? Visibility.Collapsed : Visibility.Visible;
+        if (glowColour is { } g)
+            foreach (var layer in glow.Children.OfType<Border>()) layer.Background = Palette.B(Paint.WithAlpha(g, 0.05));
         thumb.BorderBrush = thumbBar.Background = new SolidColorBrush(ring);
     }
 
+    protected override (double Left, double Width) Track => (Thumb / 2, Math.Max(0, ActualWidth - Thumb));
+
     protected override void Layout()
     {
-        double x = ActualWidth * Fraction;
-        fill.Width = Math.Max(16, x);
-        glow.Width = Math.Max(0, x + 8);
-        glow.Margin = new Thickness(-4, 0, 0, 0);
-        thumbHost.Margin = new Thickness(Math.Clamp(x - Thumb / 2, -Thumb / 2, ActualWidth - Thumb / 2), 0, 0, 0);
+        var (left, width) = Track;
+        double x = left + width * Fraction; // the middle of the handle, which hides the end of the fill
+        fill.Width = glow.Width = Math.Max(TrackHeight, x);
+        thumbHost.Margin = new Thickness(x - Thumb / 2, 0, 0, 0);
     }
 }

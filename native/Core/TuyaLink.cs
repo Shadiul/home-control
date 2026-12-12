@@ -42,7 +42,7 @@ public sealed class TuyaLink : IDisposable
         Ip = ip;
         realKey = Encoding.UTF8.GetBytes(localKey);
         if (realKey.Length != 16)
-            throw new LedException("The local key should be 16 characters. Get it again in Settings.");
+            throw new LedException("The local key should be 16 characters.");
     }
 
     public static async Task<bool> ReachableAsync(string ip, int timeoutMs = 1500)
@@ -93,7 +93,7 @@ public sealed class TuyaLink : IDisposable
             }
             catch (AuthenticationTagMismatchException)
             {
-                throw new LedException("The light rejected the local key. Get a fresh key in Settings.");
+                throw new LedException("The light rejected the local key. Pairing a light again gives it a new one.");
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {

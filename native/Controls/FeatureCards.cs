@@ -175,22 +175,20 @@ public sealed partial class FeatureCards : UserControl
     (FrameworkElement, Action<DeviceState?, bool>) Range(DeviceSession session, RangeFeature f)
     {
         var value = new TextBlock { FontSize = 14, MinWidth = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        var slider = new Slider
+        var slider = new ThickSlider(f.Name)
         {
-            Minimum = f.Min, Maximum = f.Max, StepFrequency = Math.Max(1, f.Step), SnapsTo = SliderSnapsTo.StepValues,
-            Width = 180, IsThumbToolTipEnabled = false, VerticalAlignment = VerticalAlignment.Center,
+            Minimum = f.Min, Maximum = f.Max, SmallChange = Math.Max(1, f.Step), LargeChange = Math.Max(f.Step, (f.Max - f.Min) / 10),
+            Width = 180, VerticalAlignment = VerticalAlignment.Center,
         };
-        AutomationProperties.SetName(slider, f.Name);
-        slider.ValueChanged += (_, e) =>
-        {
-            if (!syncing && session.Shown?.Int(f.Key) != (int)e.NewValue) session.Set(f.Key, (int)e.NewValue);
-        };
+        slider.ValueChanged += v => session.Set(f.Key, (int)v);
         return (new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { value, slider } }, (st, enabled) =>
         {
+            var p = Palette.For(this);
             int? v = st?.Int(f.Key);
-            if (v != null) slider.Value = v.Value;
+            if (v != null && !slider.IsDragging) slider.Value = v.Value;
+            slider.SetColours(Palette.B(p.Track), Palette.B(p.Accent), null, p.Accent);
             slider.IsEnabled = enabled;
-            value.Text = v is { } n ? FeatureText.Value(n, f.Unit) : "--";
+            slider.ValueText = value.Text = v is { } n ? FeatureText.Value(n, f.Unit) : "--";
         });
     }
 

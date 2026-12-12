@@ -58,6 +58,7 @@ sealed class Tray : IDisposable
         live.Clear();
         musicItem = null;
         menu.Items.Add(new MenuFlyoutItem { Text = "Open Home Control", Command = OnUi(app.Window.ShowAndFocus) });
+        if (app.Devices.Sessions.Count == 0) menu.Items.Add(new MenuFlyoutItem { Text = "Add device…", Command = OnUi(() => app.Window.AddDevice()) });
         menu.Items.Add(new MenuFlyoutSeparator());
 
         var lights = app.Devices.Of(Kinds.Light).ToList();

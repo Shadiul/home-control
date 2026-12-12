@@ -53,7 +53,15 @@
 
                 <!-- Devices: each card is a scene of its own, built around a thick radial control -->
                 <StackPanel Spacing="10">
-                    <TextBlock Text="Devices" Style="{StaticResource SectionTitle}" />
+                    <Grid>
+                        <TextBlock Text="Devices" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                        <Button x:Name="AddButton" HorizontalAlignment="Right" Click="Add_Click" AutomationProperties.Name="Add device">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE710;" FontSize="13" />
+                                <TextBlock Text="Add device" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                     <c:AdaptiveGrid x:Name="DeviceGrid" MinItemWidth="300" ColumnSpacing="14" RowSpacing="14" />
 
                     <!-- Shown until there's a device -->
@@ -62,13 +70,10 @@
                             <FontIcon Glyph="&#xE957;" FontSize="32" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <StackPanel Spacing="4">
                                 <TextBlock x:Name="EmptyTitle" Text="No devices yet" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="EmptyText" Text="Gree air conditioners on your home network are found and added for you. A Tuya light needs its details entered in Settings."
+                                <TextBlock x:Name="EmptyText" Text="Add an air conditioner or a light, and it shows up here. Home Control looks for them on your home network."
                                            TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                                <Button x:Name="FindButton" Content="Find devices" Style="{StaticResource AccentButtonStyle}" Click="Find_Click" />
-                                <Button Content="Open Settings" Click="Settings_Click" />
-                            </StackPanel>
+                            <Button x:Name="FirstButton" Content="Add device" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" Click="Add_Click" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

@@ -180,7 +180,7 @@ sealed class LightCard : DeviceHomeCard
         if (!brightSlider.IsDragging) brightSlider.Value = Math.Max(1, level);
         brightSlider.Text = brightValue.Text = known ? $"{Math.Max(1, level)}%" : "--";
         brightSlider.SetColours(p, Paint.Brush(0xFFFFFF, 0x1A),
-            on ? FillSlider.FillOf(amber, 0x55 / 255.0, 0xCC / 255.0) : Paint.Brush(0xFFFFFF, 0x38), Paint.Hex(0xFFFFFF), on ? amber : null);
+            on ? FillSlider.FillOf(amber, 0x55 / 255.0, 0xCC / 255.0) : Paint.Brush(0xFFFFFF, 0x38), Paint.Hex(0xFFFFFF));
         int temp = st?.Temp ?? 0;
         if (!warmSlider.IsDragging) warmSlider.Value = temp;
         warmSlider.Text = warmValue.Text = temp < 35 ? "Warm" : temp < 70 ? "Neutral" : "Cool";
@@ -343,7 +343,7 @@ sealed class OtherCard : DeviceHomeCard
                 if (!slider.IsDragging) slider.Value = v ?? range.Min;
                 slider.Text = value.Text = v is { } n ? FeatureText.Value(n, range.Unit) : "--";
                 slider.SetColours(Palette.For(true), Paint.Brush(0xFFFFFF, 0x1A),
-                    st?.On == true ? FillSlider.FillOf(Teal, 0x55 / 255.0, 0xCC / 255.0) : Paint.Brush(0xFFFFFF, 0x38), Paint.Hex(0xFFFFFF), null);
+                    st?.On == true ? FillSlider.FillOf(Teal, 0x55 / 255.0, 0xCC / 255.0) : Paint.Brush(0xFFFFFF, 0x38), Paint.Hex(0xFFFFFF));
                 slider.IsEnabled = st != null && range.WorksIn(st);
             });
         }

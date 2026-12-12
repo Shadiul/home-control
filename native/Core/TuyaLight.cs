@@ -52,7 +52,9 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
     public TimeSpan PollEvery => TimeSpan.FromSeconds(30); // it also pushes its changes, so polling is a backup
     public bool ReadBack => false;
 
-    public string? Missing => IsConfigured ? null : "Not set up yet. Open Settings to connect your light.";
+    public string? Missing => IsConfigured ? null
+        : Config.Connection == "cloud" ? "Tuya Cloud isn't set up. Enter your account in Settings, under Connection."
+        : "It needs its local key. Open its row in Settings and click Reconnect.";
 
     /// <summary>Whether the chosen connection has the details it needs.</summary>
     bool IsConfigured => Config.Connection switch
@@ -85,7 +87,7 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
         if (link is { IsOpen: true } open) return open;
         var d = Device;
         if (string.IsNullOrWhiteSpace(d.Key))
-            throw new LedException("No local key yet. Get it in Settings, under Connection.");
+            throw new LedException("No local key yet. Open its row in Settings and click Reconnect.");
         var l = new TuyaLink(d.Id, d.Ip, d.Key);
         l.Reported += OnReported;
         await l.OpenAsync(ct);
@@ -121,7 +123,7 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
             {
                 if (!HasLocal)
                 {
-                    errors.Add("Home network: No local key yet. Get it in Settings, under Connection.");
+                    errors.Add("Home network: No local key yet. Open its row in Settings and click Reconnect.");
                     continue;
                 }
                 if (HasCloud && Environment.TickCount64 < localDownUntil)
@@ -191,6 +193,8 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
                     lock (dpsLock)
                     {
                         foreach (var kv in reply) dps[kv.Key] = kv.Value;
+                        if (!dps.ContainsKey("20"))
+                            throw new LedException("This Tuya device isn't a light Home Control knows. Other kinds aren't supported yet.");
                         return LightState.FromLocal(dps);
                     }
                 },
@@ -278,14 +282,10 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
 
     public async Task<string> FetchKeyFromCloudAsync(CancellationToken ct = default)
     {
-        var info = await new TuyaCloud(Config.Cloud).DeviceInfoAsync(Device.Id, ct);
-        if (string.IsNullOrEmpty(info.LocalKey))
-            throw new LedException("Tuya Cloud didn't return a local key for this light.");
-        Device.Key = info.LocalKey;
-        if (Device.Name.Length == 0) Device.Name = info.Name; // keep a name the user gave it
+        await new TuyaKeyLookup(Config).FillAsync(Device.Record, ct);
         SettingsChanged?.Invoke();
         Reset();
-        return info.Name;
+        return Device.Name;
     }
 
     /// <summary>
@@ -317,7 +317,7 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
             steps.Add(new("Found the light on your network", true, $"It announces itself at {found.Ip}."));
         else if (newId != null)
             steps.Add(new("The light has a new device ID", false,
-                          $"It was probably paired again, which also changes its local key. Save the new ID in the light's row in Settings: {newId}. Then click \"Save and get local key\"."));
+                          "It was probably paired again, which also changes its local key. Open its row in Settings and click Reconnect."));
         else
             steps.Add(new("Light's network announcements", null, "Not heard (normal on some routers)."));
 
@@ -326,7 +326,7 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
                       tcp ? "The light accepts connections." : "No answer. It may be off, or its IP changed."));
 
         if (newId != null)
-            steps.Add(new("Home network control", false, "Can't work until the new ID and key are saved."));
+            steps.Add(new("Home network control", false, "Can't work until it's reconnected with its new ID and key."));
         else if (d.Key.Length > 0 && tcp)
         {
             try
@@ -351,7 +351,7 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
             }
         }
         else if (d.Key.Length == 0)
-            steps.Add(new("Home network control", false, "No local key yet. Use \"Save and get local key\" in Settings."));
+            steps.Add(new("Home network control", false, "No local key yet. Open its row in Settings and click Reconnect."));
 
         var c = Config.Cloud;
         if (Config.Connection == "local")

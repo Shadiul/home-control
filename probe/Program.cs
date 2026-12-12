@@ -6,6 +6,20 @@ if (args.Length > 0 && args[0] == "gree")
     return;
 }
 
+if (args.Length > 0 && args[0] == "find")
+{
+    // What the Add device guide would list. Only listens and asks: nothing is paired or changed.
+    var config = new HomeControl.Core.AppConfig();
+    foreach (var driver in HomeControl.Core.Drivers.All(config))
+    {
+        var found = await driver.FindAsync([]);
+        Console.WriteLine($"{driver.Name}: {found.Count} found");
+        foreach (var f in found)
+            Console.WriteLine($"  {f.Address} {f.HardwareId} {f.Kind} \"{f.Name}\" {(f.Problem ?? (f.Needs != null ? "needs " + f.Needs : "ready to add"))}");
+    }
+    return;
+}
+
 // 8 s of synthetic music at 48 kHz: a kick drum every 128 BPM beat, hi-hats, and a bass line.
 const int sr = 48000;
 var rnd = new Random(1);

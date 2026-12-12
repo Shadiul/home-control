@@ -52,27 +52,69 @@ public static class Demo
     };
 }
 
-/// <summary>Stands in for a real driver in demo mode: same brand, but its devices are simulated.</summary>
+/// <summary>
+/// Stands in for a real driver in demo mode: same brand, but its devices are simulated. Searching finds some to
+/// add, one of each sort the Add device guide has to deal with.
+/// </summary>
 public sealed class DemoDriver(IDeviceDriver real) : IDeviceDriver
 {
     public string Id => real.Id;
     public string Name => real.Name;
+    public string Kind => real.Kind;
+    public string About => real.About;
+    public string SearchTips => real.SearchTips;
+    public bool PairingChangesId => real.PairingChangesId;
+    public IDetailLookup? Lookup => real.Lookup is { } l ? new DemoLookup(l) : null;
     public IReadOnlyList<DetailField> Details => real.Details;
     public string? AddByHand => real.AddByHand;
 
     public async Task<IReadOnlyList<FoundDevice>> FindAsync(IReadOnlyList<DeviceRecord> known, CancellationToken ct = default)
     {
-        await Task.Delay(600, ct);
-        return [];
+        await Task.Delay(1500, ct);
+        var here = known.Select(k => new FoundDevice(Id, k.Kind, k.HardwareId, k.Name, k.Address)).ToList();
+        if (Id == GreeDriver.DriverId)
+            return [.. here, New(Kinds.Climate, "020000000003", "Office", "192.168.1.62", null), New(Kinds.Climate, "020000000009", "Refuses", "192.168.1.69", null)];
+        // The first light was paired again: it answers at its address with a new ID, and not with the old one.
+        var again = here.FirstOrDefault(f => f.HardwareId == "demo-light");
+        return
+        [
+            .. here.Where(f => f != again),
+            .. again == null ? Array.Empty<FoundDevice>() : [New(again.Kind, "demo-light-paired-again", "", again.Address, "its local key")],
+            New(Kinds.Light, "demo-new-light", "", "192.168.1.53", "its local key"),
+            New(Kinds.Light, "demo-old-light", "", "192.168.1.54", "its local key") with { Problem = "It uses version 3.3 of Tuya's protocol. Home Control only speaks 3.5 so far." },
+        ];
     }
 
-    public Task<DeviceRecord> AddAsync(FoundDevice found, CancellationToken ct = default) =>
-        throw new LedException("This is the demo: devices can't be added.");
+    FoundDevice New(string kind, string id, string name, string address, string? needs) => new(Id, kind, id, name, address, needs);
+
+    public async Task<DeviceRecord> AddAsync(FoundDevice found, CancellationToken ct = default)
+    {
+        await Task.Delay(700, ct);
+        return found.Name == "Refuses" ? throw new LedException($"The air conditioner at {found.Address} didn't accept pairing.") : found.ToRecord();
+    }
 
     public IDeviceLink Connect(DeviceRecord device)
     {
         using var link = real.Connect(device); // only asked what it can do; links don't touch the network until used
-        return new DemoLink(link.Features, Demo.StartState(device));
+        return new DemoLink(link.Features, Demo.StartState(device)) { WrongKey = device.Get("key").StartsWith("wrong") };
+    }
+}
+
+/// <summary>A brand account that knows every device's key. Nothing typed into it is kept after the demo closes.</summary>
+sealed class DemoLookup(IDetailLookup real) : IDetailLookup
+{
+    public string Account => real.Account;
+    public IReadOnlyList<string> Steps => real.Steps;
+    public IReadOnlyList<DetailField> Fields => real.Fields;
+    public string GetField(string key) => real.GetField(key);
+    public void SetField(string key, string value) => real.SetField(key, value);
+    public bool Ready => real.Ready;
+
+    public async Task FillAsync(DeviceRecord record, CancellationToken ct = default)
+    {
+        await Task.Delay(900, ct);
+        record.Set("key", "demo-local-key00");
+        if (record.Name.Length == 0) record.Name = "Smart bulb";
     }
 }
 
@@ -89,9 +131,13 @@ public sealed class DemoLink(IReadOnlyList<Feature> features, Dictionary<string,
     public event Action<DeviceState>? Reported { add { } remove { } }
     public event Action? SettingsChanged { add { } remove { } }
 
+    /// <summary>Set up with a key that starts with "wrong", to see what a mistake looks like.</summary>
+    public bool WrongKey { get; init; }
+
     public async Task<DeviceState> ReadAsync(CancellationToken ct = default)
     {
         await Task.Delay(80, ct);
+        if (WrongKey) throw new LedException("The device refused the connection: its key is wrong.");
         lock (gate) return state;
     }
 
@@ -110,7 +156,7 @@ public sealed class DemoLink(IReadOnlyList<Feature> features, Dictionary<string,
     public async Task<List<CheckStep>> CheckAsync(CancellationToken ct = default)
     {
         await Task.Delay(400, ct);
-        return [new("Demo", true, "The light is simulated, so nothing is sent over the network.")];
+        return [new("Demo", true, "It's simulated, so nothing is sent over the network.")];
     }
 
     public void Reset() { }
