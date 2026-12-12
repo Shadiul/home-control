@@ -101,27 +101,27 @@
                                     </Grid.ColumnDefinitions>
                                 </Grid>
 
-                                <!-- Brightness: a thick track that fills in the light's colour, dim and bright suns at its ends -->
+                                <!-- Brightness: a thick track that fills in the light's colour -->
                                 <StackPanel x:Name="BrightnessPanel" Grid.Row="2" Spacing="6">
                                     <Grid>
-                                        <TextBlock Text="Brightness" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <ContentPresenter x:Name="BrightnessIcon" VerticalAlignment="Center" />
+                                            <TextBlock Text="Brightness" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
                                         <Border x:Name="BrightnessPill" HorizontalAlignment="Right" MinWidth="44" Padding="8,3" CornerRadius="10">
                                             <TextBlock x:Name="BrightnessText" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" />
                                         </Border>
                                     </Grid>
-                                    <Grid x:Name="BrightnessRow" ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                    </Grid>
+                                    <ContentPresenter x:Name="BrightnessHost" />
                                 </StackPanel>
 
                                 <!-- White: warmth on a warm-to-cool track, and one-tap presets -->
                                 <StackPanel x:Name="WhitePanel" Grid.Row="4" Spacing="6">
                                     <Grid>
-                                        <TextBlock Text="Warmth" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <ContentPresenter x:Name="WarmthIcon" VerticalAlignment="Center" />
+                                            <TextBlock Text="Warmth" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
                                         <Border x:Name="WarmthPill" HorizontalAlignment="Right" Padding="10,3" CornerRadius="10">
                                             <TextBlock x:Name="WarmthText" FontSize="13" FontWeight="SemiBold" />
                                         </Border>

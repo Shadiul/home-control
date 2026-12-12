@@ -56,7 +56,6 @@ public sealed partial class LightPage : Page, IDevicePage
     static readonly string[] Drawn = [Keys.Power, Keys.LightMode, Keys.Brightness, Keys.WhiteTemp, Keys.Colour];
 
     const string SunIcon = DeviceLook.Sun;
-    const string DimSunIcon = "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 5v1M12 18v1M5 12h1M18 12h1";
     const string PaletteIcon = "M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM7.5 11.5h.01M9.5 7.5h.01M14.5 7.5h.01";
 
     sealed class ModeTile
@@ -79,7 +78,7 @@ public sealed partial class LightPage : Page, IDevicePage
     readonly BigBulb bulb = new();
     readonly ThickSlider brightness = new("Brightness") { Minimum = 1, Maximum = 100, LargeChange = 10 };
     readonly ThickSlider warmth = new("Warmth, from warm to cool white") { Minimum = 0, Maximum = 100, LargeChange = 10 };
-    readonly Path[] dimSun, brightSun;
+    readonly Path[] brightnessIcon, warmthIcon;
     readonly ModeTile whiteTile, colourTile;
     readonly List<WhiteTile> whiteTiles = [];
     readonly List<(SwatchTile Tile, string Name, int H, int S)> swatchButtons = [];
@@ -108,16 +107,9 @@ public sealed partial class LightPage : Page, IDevicePage
         whiteTile = BuildModeTile("White", "Warm to cool whites", SunIcon, 0, White_Click);
         colourTile = BuildModeTile("Colour", "Any colour you like", PaletteIcon, 1, Colour_Click);
 
-        var (dimBox, dim) = Draw.LineIcon(DimSunIcon, 16, 1.8);
-        var (brightBox, bright) = Draw.LineIcon(SunIcon, 20, 1.8);
-        dimSun = dim;
-        brightSun = bright;
-        dimBox.VerticalAlignment = brightBox.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(brightness, 1);
-        Grid.SetColumn(brightBox, 2);
-        BrightnessRow.Children.Add(dimBox);
-        BrightnessRow.Children.Add(brightness);
-        BrightnessRow.Children.Add(brightBox);
+        (BrightnessIcon.Content, brightnessIcon) = Draw.LineIcon(SunIcon, 16, 1.8);
+        (WarmthIcon.Content, warmthIcon) = Draw.LineIcon(DeviceLook.Warmth, 16, 1.8);
+        BrightnessHost.Content = brightness;
         brightness.ValueChanged += _ => Brightness_Changed();
         WarmthHost.Content = warmth;
         warmth.ValueChanged += _ => Temp_Changed();
@@ -410,8 +402,8 @@ public sealed partial class LightPage : Page, IDevicePage
                                   on ? lightColour : null, Paint.Mix(lightColour, Paint.Hex(0), 0.25));
             BrightnessText.Text = known ? $"{Math.Max(1, level)}%" : "--";
             brightness.ValueText = BrightnessText.Text;
-            Draw.Tint(dimSun, p.Text3);
-            Draw.Tint(brightSun, p.Text2);
+            Draw.Tint(brightnessIcon, p.Text2);
+            Draw.Tint(warmthIcon, p.Text2);
 
             // Warmth: the track runs warm to cool; the handle takes the colour it's on.
             int temp = st?.Temp ?? 0;
