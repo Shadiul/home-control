@@ -10,10 +10,11 @@ public static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        HomeControl.Core.AppInfo.Demo = args.Contains("--demo");
+        if (args.Contains("--quit")) return QuitSignal.QuitRunningCopy();
+
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
-        if (args.Contains("--uninstall")) return WinIntegration.Uninstall();
-        HomeControl.Core.AppInfo.Demo = args.Contains("--demo");
         if (Array.IndexOf(args, "--devices") is >= 0 and var at && at + 1 < args.Length) HomeControl.Core.AppInfo.DemoDevices = args[at + 1];
         if (!HomeControl.Core.AppInfo.Demo) HomeControl.Core.AppInfo.MoveOldSettings();
 
@@ -32,6 +33,7 @@ public static class Program
             }
             instance.Activated += (_, _) => App.Instance?.OnRedirectedActivation();
         }
+        QuitSignal.Listen(() => App.Instance?.UI?.TryEnqueue(() => App.Instance.Quit()));
 
         Application.Start(p =>
         {

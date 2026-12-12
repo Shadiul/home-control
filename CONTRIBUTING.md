@@ -8,10 +8,11 @@ You need Windows 10 or 11 (x64) and the [.NET 10 SDK](https://dotnet.microsoft.c
 needed.
 
 ```
-cd native
-.\build.ps1                     # release build -> %LOCALAPPDATA%\Temp\HomeControlBuild\publish
-.\install.ps1                   # install it (Start menu, Settings > Apps)
+native\build.ps1                # release build -> %LOCALAPPDATA%\Temp\HomeControlBuild\publish
 ```
+
+Run `HomeControl.exe` from that folder. `installer\package.ps1` also makes the installer and the portable zip, and needs
+[Inno Setup](https://jrsoftware.org/isinfo.php) 6.6 or later.
 
 You don't need any devices to work on the app:
 
@@ -27,7 +28,8 @@ You don't need any devices to work on the app:
 
 `dotnet test tests` runs the tests. They need no devices or network.
 
-Every push and pull request is built and tested on GitHub (see `.github/workflows/build.yml`); the run's page has the zip.
+Every push and pull request is built and tested on GitHub (see `.github/workflows/build.yml`); the run's page has the
+installer and the portable zip.
 
 ## How the code is laid out
 
