@@ -31,7 +31,7 @@ public static class FeatureText
         [Keys.Health] = new("\uE8BE", "Ionizer, on units that have one",
             "Turns on the built-in ionizer to help freshen the air. Only some units have one; on others this does nothing."),
         [Keys.XFan] = new("\uEDA8", "Dries the coil after turning off",
-            "After you turn the unit off in Cool or Dry, the fan keeps running briefly to dry the inside, which helps prevent mould and musty smells."),
+            "After you turn the unit off in Cool or Dry, the fan keeps running briefly to dry the inside, which helps prevent mold and musty smells."),
         [Keys.Power] = new("\uE7E8", ""),
         [Keys.Mode] = new("\uE713", ""),
         [Keys.FanSpeed] = new("\uEC4A", "How fast the fan runs"),

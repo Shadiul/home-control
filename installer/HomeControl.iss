@@ -93,9 +93,9 @@ UpdateButton=&Update
 Change=&Change...
 DesktopShortcut=Create a &desktop shortcut
 StartWithWindows=&Start with Windows, quietly next to the clock
-LicenceNote=Free and open source, under the MIT licence.
-LicenceLink=Read the licence
-LicenceTitle=Licence
+LicenceNote=Free and open source, under the MIT license.
+LicenceLink=Read the license
+LicenceTitle=License
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

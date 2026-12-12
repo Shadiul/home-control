@@ -70,7 +70,7 @@
                                 <TextBlock x:Name="StatusLine" FontSize="12" Foreground="#B8FFFFFF" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
-                                        ToolTipService.ToolTip="The light's colour now">
+                                        ToolTipService.ToolTip="The light's color now">
                                 <Grid Width="12" Height="12" VerticalAlignment="Center">
                                     <Ellipse x:Name="LightGlow" Width="32" Height="32" Margin="-10" />
                                     <Ellipse x:Name="LightDot" />
@@ -130,12 +130,12 @@
                                     </StackPanel>
                                     <StackPanel Padding="18,14,18,18" Spacing="8">
                                         <StackPanel>
-                                            <TextBlock Text="Pulse colour" FontSize="14" />
+                                            <TextBlock Text="Pulse color" FontSize="14" />
                                             <TextBlock x:Name="PulseDesc" FontSize="12" LineHeight="16" TextWrapping="Wrap"
                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         </StackPanel>
                                         <c:AdaptiveGrid x:Name="PulseColours" MinItemWidth="1" MaxColumns="8" ColumnSpacing="6" RowSpacing="6"
-                                                        AutomationProperties.Name="Pulse colour" />
+                                                        AutomationProperties.Name="Pulse color" />
                                     </StackPanel>
                                 </StackPanel>
                             </Grid>

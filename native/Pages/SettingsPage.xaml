@@ -57,8 +57,8 @@
                             <FontIcon Glyph="&#xE753;" />
                         </tk:SettingsExpander.HeaderIcon>
                         <tk:SettingsExpander.Items>
-                            <tk:SettingsCard Header="Data centre" Description="Where your Smart Life account lives">
-                                <ComboBox x:Name="CloudRegion" Width="300" AutomationProperties.Name="Data centre" />
+                            <tk:SettingsCard Header="Data center" Description="Where your Smart Life account lives">
+                                <ComboBox x:Name="CloudRegion" Width="300" AutomationProperties.Name="Data center" />
                             </tk:SettingsCard>
                             <tk:SettingsCard Header="Access ID" Description="From your project at iot.tuya.com">
                                 <TextBox x:Name="CloudKey" Width="300" AutomationProperties.Name="Access ID" />

@@ -134,7 +134,7 @@
                                 <!-- Colour: the shared swatch tiles in seven columns, and Custom -->
                                 <StackPanel x:Name="ColourPanel" Grid.Row="4" Spacing="12" Visibility="Collapsed">
                                     <Grid>
-                                        <TextBlock Text="Colour" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Text="Color" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         <Border x:Name="ColourPill" HorizontalAlignment="Right" Padding="10,3" CornerRadius="10">
                                             <StackPanel Orientation="Horizontal" Spacing="6">
                                                 <Ellipse x:Name="ColourDot" Width="10" Height="10" VerticalAlignment="Center" />
@@ -142,7 +142,7 @@
                                             </StackPanel>
                                         </Border>
                                     </Grid>
-                                    <c:AdaptiveGrid x:Name="SwatchGrid" MinItemWidth="1" MaxColumns="7" ColumnSpacing="6" RowSpacing="6" AutomationProperties.Name="Colours" />
+                                    <c:AdaptiveGrid x:Name="SwatchGrid" MinItemWidth="1" MaxColumns="7" ColumnSpacing="6" RowSpacing="6" AutomationProperties.Name="Colors" />
                                 </StackPanel>
 
                                 <!-- A light that only switches has nothing else to set -->

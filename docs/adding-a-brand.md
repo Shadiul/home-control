@@ -26,7 +26,7 @@ Then add the driver to `Drivers.All` in `native/Core/Devices/IDeviceDriver.cs`.
 | `ToggleFeature` | `bool` | switch |
 | `RangeFeature` | `int` | slider |
 | `ChoiceFeature` | the option's `Value`, a `string` | list or tiles |
-| `ColourFeature` | `HueSat` | colour button |
+| `ColourFeature` | `HueSat` | color button |
 | `SensorFeature` | `int` | reading |
 
 Use the names in `Keys` (`Feature.cs`) wherever one fits. Those get the app's own controls: the bulb, the temperature

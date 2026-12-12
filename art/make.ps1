@@ -37,8 +37,12 @@ $core = [Func[double, double, double]] {
 }
 Save-Fit ([Art]::Mask($cut['bulb'], $glass)) 'bulb-glass' 480
 Save-Fit ([Art]::Mask($cut['bulb'], $core)) 'bulb-core' 480
-Save-Fit ([Art]::Panes($cut['house'], 138, 324, 226, 411, 233, 324, 321, 411, 138, 419, 226, 512, 233, 419, 321, 512)) 'house-window' 440
-[Art]::Png([Art]::Round($cut['speaker'], 291, 530, 246, 300), "$to\speaker-cone.png")
+# Measured on a house 720 and a speaker 580 pixels wide, and scaled to the pictures there are.
+$k = $cut['house'].Width / 720.0
+$panes = 138, 324, 226, 411, 233, 324, 321, 411, 138, 419, 226, 512, 233, 419, 321, 512 | ForEach-Object { [int]($_ * $k) }
+Save-Fit ([Art]::Panes($cut['house'], [int[]]$panes)) 'house-window' 440
+$k = $cut['speaker'].Width / 580.0
+[Art]::Png([Art]::Round($cut['speaker'], [int](291 * $k), [int](530 * $k), [int](246 * $k), 300), "$to\speaker-cone.png")
 
 # The group shown in an empty home.
 $group = New-Object Drawing.Bitmap 1500, 1000

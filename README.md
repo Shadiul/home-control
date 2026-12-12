@@ -24,7 +24,7 @@ Nothing else needs to be installed, and no server or account is needed for the a
 
 | Light | Climate |
 | --- | --- |
-| ![The Light page in colour mode](docs/screenshots/light.png) | ![The Climate page: temperature dial and modes](docs/screenshots/climate.png) |
+| ![The Light page in color mode](docs/screenshots/light.png) | ![The Climate page: temperature dial and modes](docs/screenshots/climate.png) |
 | **Music sync** | **Quick panel** (from the notification area) |
 | ![Music sync running in the Spectrum style](docs/screenshots/music-sync.png) | ![The quick panel's air conditioner tab](docs/screenshots/quick-panel.png) |
 
@@ -48,7 +48,7 @@ anyway**. Needs Windows 10 (2004) or later, x64.
 
 Run `HomeControl.exe --demo` to try it with a sample light and two air conditioners. They're simulated in memory:
 nothing is sent over the network, your settings aren't read or changed, and changes last until you close it. It can
-run beside the normal app. Add `--devices many` for a home with ten devices, including lights without colour, another
+run beside the normal app. Add `--devices many` for a home with ten devices, including lights without color, another
 make of air conditioner, a plug and a sensor, or `--devices none` for an empty one.
 
 ## Using it
@@ -62,24 +62,24 @@ only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**
   - **Scenes** set everything at once: **Cool down** (ACs to 24 °C with Turbo), **Movie** (light dim blue,
     running ACs on Quiet), **Sleep** (night light, ACs on Sleep at 27 °C) and **All off**. They reach every light and
     air conditioner, and leave other devices alone, since a plug may be running a fridge.
-  - **Device cards:** each one is a dark scene lit by its device. A light's card has a bulb in the light's colour
+  - **Device cards:** each one is a dark scene lit by its device. A light's card has a bulb in the light's color
     and two fill sliders: **Brightness** (amber) and **Warmth** (on a warm-to-cool track, which also tints the
     bulb, the card and the house window). Each air conditioner card shows the unit, with air flowing while it
     runs and a ring dial for the target temperature. Any other device shows what it measures, and a slider for the
     main thing you can set. The music sync card has a speaker and a play/stop button
     on a soft violet glow that breathes while sync runs. **Open ›** goes to the device's page.
   - **Add device** finds new devices on your network and walks you through adding one.
-- **Colour swatches** look the same everywhere: a soft rounded tile holding a round swatch; the picked one gets a
-  ring and a glow in its own colour.
+- **Color swatches** look the same everywhere: a soft rounded tile holding a round swatch; the picked one gets a
+  ring and a glow in its own color.
 - **Fill sliders** (Home, Music sync and the quick panel): the whole rounded pill is the slider. Drag or click
   anywhere on it, or use the arrow keys.
 - **Light:** the light's name and connection under the title, and the power switch on the right. With several lights,
   there's a tab for each, with **Rename** beside them.
-  - **Preview:** a realistic bulb that glows in the light's colour, brighter and wider the higher the brightness.
+  - **Preview:** a realistic bulb that glows in the light's color, brighter and wider the higher the brightness.
     Click it to turn the light on or off. It's as tall as the controls beside it.
-  - **Controls**, in one card lit by the light's colour: **White** and **Colour** tiles, a thick brightness slider
-    that fills in the light's colour, then either warmth (a warm-to-cool track) with five presets (Candle, Warm,
-    Neutral, Daylight, Cool), or 12 colour swatches and a **Custom** rainbow swatch that opens a colour picker.
+  - **Controls**, in one card lit by the light's color: **White** and **Color** tiles, a thick brightness slider
+    that fills in the light's color, then either warmth (a warm-to-cool track) with five presets (Candle, Warm,
+    Neutral, Daylight, Cool), or 12 color swatches and a **Custom** rainbow swatch that opens a color picker.
   - **Scenes:** illustrated cards (Bright, Reading, Relax, Night, Movie, Party), each a small room lit the way the
     scene lights it. The one the light currently matches is outlined.
   - **More options:** anything else the light can do, such as WiZ's own scenes and WLED's effects. Changing the
@@ -87,22 +87,22 @@ only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**
 
   Changes made elsewhere, such as in the Smart Life phone app, show up straight away: the light reports them.
 - **Music sync:** the light reacts to whatever the PC plays. **Start** (a violet button) / **Stop** is beside the title.
-  - **Stage:** one glowing orb in the style's colour, breathing while sync runs, with play/stop in the middle,
-    what it's listening to, and a dot showing the light's colour at that moment.
+  - **Stage:** one glowing orb in the style's color, breathing while sync runs, with play/stop in the middle,
+    what it's listening to, and a dot showing the light's color at that moment.
   - **Options:** sensitivity, update speed (10 to 25 a second), what to listen to (system audio or any input,
-    such as Stereo Mix) and the Pulse colour (picking one switches to Pulse).
+    such as Stereo Mix) and the Pulse color (picking one switches to Pulse).
   - **Style**, as four illustrated cards:
-    - **Pulse:** one colour breathing with the volume.
+    - **Pulse:** one color breathing with the volume.
     - **Spectrum:** bass shows red, mids green, treble blue.
-    - **Beat:** a new colour and a flash on every beat.
-    - **Party:** colours spin with the energy.
+    - **Beat:** a new color and a flash on every beat.
+    - **Party:** colors spin with the energy.
   - **Light:** which one follows the music, when you have several that can.
   - It only works over the home network. **Stop** puts the light back how it was; changing the light on the
     Light page also stops it.
 - **Climate:** one tab per air conditioner, with **Rename** beside the tabs.
   - **Temperature:** a big ring dial (16 to 30 °C) with the target and − / + in the middle; drag the ring or use
     the arrow keys. The room temperature and the power switch are underneath.
-  - **Mode:** a card per mode (Auto, Cool, Dry, Fan, Heat), each with its own colours and a short description.
+  - **Mode:** a card per mode (Auto, Cool, Dry, Fan, Heat), each with its own colors and a short description.
   - **Fan and airflow:** three panels, each a picture with its own arc slider:
     - **Fan speed:** a round fan inside a 270° ring (Low at the bottom left, round the top, to High). The rotor
       spins faster, and rings of air circle it, more and faster, at each step. It stands still while the unit is off.
@@ -135,11 +135,11 @@ only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**
   - **About:** the version, and a button to open the settings folder.
 - **Notification area icon:** click to open the **quick panel** just above the taskbar. It has a tab per device
   and one for music sync, each with a picture of the device lit by its state, its name
-  and status, and a big power button. Below it, on a soft wash of the device's colour:
-  - **Light:** brightness and warmth sliders, 8 colours and 6 scenes.
+  and status, and a big power button. Below it, on a soft wash of the device's color:
+  - **Light:** brightness and warmth sliders, 8 colors and 6 scenes.
   - **Air conditioners:** the target temperature with big − and +, the fan slider with **Auto**, mode tiles in
-    their own colours, and Turbo, Quiet, Sleep, Swing up/down, Swing left/right and Display.
-  - **Music sync:** sensitivity, the four styles, update speed, the Pulse colour and what to listen to. The
+    their own colors, and Turbo, Quiet, Sleep, Swing up/down, Swing left/right and Display.
+  - **Music sync:** sensitivity, the four styles, update speed, the Pulse color and what to listen to. The
     speaker glows while sync runs.
 
   The footer says whether every device is connected and has buttons to open the app or Settings. The panel
@@ -157,7 +157,7 @@ Settings and on the notification-area icon's menu. **Update now** downloads it, 
 checksum, installs it and opens the app again; your settings and devices stay as they are. Nothing is installed without
 that click.
 
-- The download is deleted after installing, and also when it's cancelled or fails.
+- The download is deleted after installing, and also when it's canceled or fails.
 - Nothing about you or your devices is sent. Turn the daily check off in Settings > Updates.
 - The portable copy can't replace itself, so it links to the download instead.
 
@@ -225,7 +225,7 @@ running copy to quit first (`HomeControl.exe --quit`), so music sync stops and t
     for `--demo`.
   - `Music/`: WASAPI audio capture (NAudio), FFT analysis and beat detection, and the streaming engine.
   - `Pages/`: the Light, Music sync, Air conditioners and Settings pages (XAML). `AirflowIcons.cs` holds the
-    airflow arrows, drawn by a small script as filled shapes so they take the button's text colour.
+    airflow arrows, drawn by a small script as filled shapes so they take the button's text color.
   - `MainWindow`, `App`, `MusicSync.cs` (which light follows the music) and `Shell/` (tray icon, startup, uninstall).
   - Libraries: Windows App SDK 1.8, CommunityToolkit SettingsControls (Windows Settings-style cards),
     H.NotifyIcon (tray icon), NAudio.Wasapi (audio capture).
@@ -256,7 +256,7 @@ of its WLED page.
 **Tuya lights** need a *local key*, which only Tuya can give out. The guide gets it for you with a free Tuya developer
 account, or you can paste it if you have it. To set up the account, once:
 
-1. Make a free account at iot.tuya.com and create a Cloud project (Smart Home). Pick the data centre your Smart Life
+1. Make a free account at iot.tuya.com and create a Cloud project (Smart Home). Pick the data center your Smart Life
    account lives in; it isn't always the nearest one (accounts in Bangladesh, for example, are in Central Europe).
 2. In that project, go to Devices → Link App Account, and scan the QR code with the Smart Life app (Me → scan icon).
    Then click OK in the "Link App Account" dialog on the website.
@@ -264,7 +264,7 @@ account, or you can paste it if you have it. To set up the account, once:
 
 Tuya is contacted that once. After that the app talks to the light directly. If you pair the light again in the Smart
 Life app, it gets a new ID and key: choose **Reconnect** in its row in Settings, or just use **Add device**, which
-recognises it.
+recognizes it.
 
 ## Tested with
 
@@ -273,7 +273,7 @@ WiZ and WLED have only been tested against simulated devices so far. With real o
 - A Tuya "Smart Light RGBCW" bulb (protocol 3.5).
 - Gree air conditioners with Wi-Fi module firmware V3.4.M (AES-GCM).
 
-## Licence
+## License
 
 [MIT](LICENSE). The Tuya local protocol code is ported from TinyTuya (also MIT); see
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for it and the libraries the app ships with.

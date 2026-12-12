@@ -12,7 +12,7 @@ body:
     attributes:
       label: Device
       description: Brand, model and type (light, air conditioner, plug…).
-      placeholder: "Philips Hue White and Colour E27"
+      placeholder: "Philips Hue White and Color E27"
     validations:
       required: true
   - type: input

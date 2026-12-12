@@ -95,10 +95,10 @@ public sealed class WledLight : IDeviceLink, ILiveColour, IConnectionCheck
     List<Feature> Build()
     {
         var f = new List<Feature> { new ToggleFeature(Keys.Power, "Power") };
-        if ((can & Rgb) != 0 && (can & White) != 0) f.Add(new ChoiceFeature(Keys.LightMode, "Light", [new("white", "White"), new("colour", "Colour")]));
+        if ((can & Rgb) != 0 && (can & White) != 0) f.Add(new ChoiceFeature(Keys.LightMode, "Light", [new("white", "White"), new("colour", "Color")]));
         f.Add(new RangeFeature(Keys.Brightness, "Brightness", 1, 100, Unit: "%"));
         if ((can & WarmCool) != 0 && (can & White) != 0) f.Add(new RangeFeature(Keys.WhiteTemp, "Warmth", 0, 100));
-        if ((can & Rgb) != 0) f.Add(new ColourFeature(Keys.Colour, "Colour"));
+        if ((can & Rgb) != 0) f.Add(new ColourFeature(Keys.Colour, "Color"));
         if (effects.Count > 0)
         {
             f.Add(new ChoiceFeature(Keys.Effect, "Effect", effects) { Description = "WLED's own moving patterns" });

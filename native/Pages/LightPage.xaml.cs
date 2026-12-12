@@ -83,7 +83,7 @@ public sealed partial class LightPage : Page, IDevicePage
         BulbBox.Child = bulb;
 
         whiteTile = BuildModeTile("White", "Warm to cool whites", SunIcon, 0, White_Click);
-        colourTile = BuildModeTile("Colour", "Any colour you like", PaletteIcon, 1, Colour_Click);
+        colourTile = BuildModeTile("Color", "Any color you like", PaletteIcon, 1, Colour_Click);
 
         (BrightnessIcon.Content, brightnessIcon) = Draw.LineIcon(SunIcon, 16, 1.8);
         (WarmthIcon.Content, warmthIcon) = Draw.LineIcon(DeviceLook.Warmth, 16, 1.8);
@@ -220,7 +220,7 @@ public sealed partial class LightPage : Page, IDevicePage
     /// <summary>Custom: the same tile with a rainbow swatch, opening a colour picker.</summary>
     UIElement CustomButton()
     {
-        var tile = new SwatchTile("Custom colour", Paint.Hex(0x808080), SwatchTile.RainbowFace());
+        var tile = new SwatchTile("Custom color", Paint.Hex(0x808080), SwatchTile.RainbowFace());
         var flyout = new Flyout { Content = picker };
         flyout.Opening += PickerFlyout_Opening;
         tile.Flyout = flyout;

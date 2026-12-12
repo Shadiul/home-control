@@ -27,11 +27,11 @@ public static class Wiz
     public static readonly (int Id, string Name, bool Tunable, bool Dimmable)[] Scenes =
     [
         (1, "Ocean", false, false), (2, "Romance", false, false), (3, "Sunset", false, false), (4, "Party", false, false),
-        (5, "Fireplace", false, false), (6, "Cozy", true, false), (7, "Forest", false, false), (8, "Pastel colours", false, false),
+        (5, "Fireplace", false, false), (6, "Cozy", true, false), (7, "Forest", false, false), (8, "Pastel colors", false, false),
         (9, "Wake up", true, true), (10, "Bedtime", true, true), (11, "Warm white", true, false), (12, "Daylight", true, false),
         (13, "Cool white", true, false), (14, "Night light", true, true), (15, "Focus", true, false), (16, "Relax", true, false),
-        (17, "True colours", false, false), (18, "TV time", true, false), (19, "Plant growth", false, false), (20, "Spring", false, false),
-        (21, "Summer", false, false), (22, "Autumn", false, false), (23, "Deep dive", false, false), (24, "Jungle", false, false),
+        (17, "True colors", false, false), (18, "TV time", true, false), (19, "Plant growth", false, false), (20, "Spring", false, false),
+        (21, "Summer", false, false), (22, "Fall", false, false), (23, "Deep dive", false, false), (24, "Jungle", false, false),
         (25, "Mojito", false, false), (26, "Club", false, false), (27, "Christmas", false, false), (28, "Halloween", false, false),
         (29, "Candlelight", true, true), (30, "Golden white", true, false), (31, "Pulse", true, true), (32, "Steampunk", true, true),
     ];
@@ -46,7 +46,7 @@ public static class Wiz
 
     public static string Describe(WizClass c) => c switch
     {
-        WizClass.Colour => "WiZ colour light", WizClass.TunableWhite => "WiZ white light", WizClass.Socket => "WiZ plug", _ => "WiZ dimmable light",
+        WizClass.Colour => "WiZ color light", WizClass.TunableWhite => "WiZ white light", WizClass.Socket => "WiZ plug", _ => "WiZ dimmable light",
     };
 
     /// <summary>

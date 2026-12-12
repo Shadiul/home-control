@@ -38,10 +38,10 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
     public static readonly IReadOnlyList<Feature> AllFeatures =
     [
         new ToggleFeature(Keys.Power, "Power"),
-        new ChoiceFeature(Keys.LightMode, "Light", [new("white", "White"), new("colour", "Colour")]),
+        new ChoiceFeature(Keys.LightMode, "Light", [new("white", "White"), new("colour", "Color")]),
         new RangeFeature(Keys.Brightness, "Brightness", 1, 100, Unit: "%"),
         new RangeFeature(Keys.WhiteTemp, "Warmth", 0, 100),
-        new ColourFeature(Keys.Colour, "Colour"),
+        new ColourFeature(Keys.Colour, "Color"),
     ];
 
     /// <summary>Everything until the first read, then only what this light reports (some have no colour or warmth).</summary>

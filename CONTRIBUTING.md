@@ -19,7 +19,7 @@ You don't need any devices to work on the app:
 - `HomeControl.exe --demo` runs with a simulated light and two simulated air conditioners. Nothing is sent over the
   network and your own settings aren't touched.
 - `HomeControl.exe --demo --devices many` adds devices of an imaginary brand that can do more and less than the real
-  ones: lights without colour or brightness, an air conditioner with other modes and speeds, a plug, an air purifier and
+  ones: lights without color or brightness, an air conditioner with other modes and speeds, a plug, an air purifier and
   a sensor. Use it to check that a screen fits any device. `--devices none` starts with an empty home.
 - `HomeControl.exe --demo --screenshots <folder>` renders every page and quick panel tab, in light and dark themes,
   without showing a window. Please attach before/after screenshots to pull requests that change the UI.
@@ -42,7 +42,7 @@ installer and the portable zip.
     WiZ: `Wiz.cs`. `HomeNetwork.cs` and `Mdns.cs` are for any driver.
 - `native/Pages/`, `native/Shell/` (tray, quick panel, startup), `native/Controls/`, `native/Art/` (pictures from `native/Assets/Art`, and the live drawing over them; see `art/README.md`). Screens
   work from `App.Devices` and each device's features, and never from its brand. `Controls/FeatureCards.cs` makes a
-  control for any feature, and `Controls/DeviceParts.cs` has the icons, colours and tabs the screens share.
+  control for any feature, and `Controls/DeviceParts.cs` has the icons, colors and tabs the screens share.
 - `native/Core/Updates.cs` finds, downloads and checks new releases; `native/UpdateService.cs` is how the screens use it.
 - `native/MusicSync.cs`: which light follows the music, and putting it back afterwards.
 - `native/Music/`: audio capture, analysis and the music sync engine.
@@ -77,4 +77,4 @@ People will run this against hardware they paid for, so:
 - One change per pull request, with a short description of what changed and how you tested it.
 - Keep the UI text short and plain, in the style the app already uses.
 - Match the code style around you. Comments say why, not what.
-- By contributing, you agree that your work is released under the [MIT licence](LICENSE).
+- By contributing, you agree that your work is released under the [MIT license](LICENSE).

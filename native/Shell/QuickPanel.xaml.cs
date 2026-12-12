@@ -375,7 +375,7 @@ public sealed partial class QuickPanel : Window
             });
             swatches.Add(tile);
         }
-        AddGroup("Colour", 8, swatches);
+        AddGroup("Color", 8, swatches);
     }
 
     void BuildScenes(DeviceSession light, IReadOnlyList<LightScene> all)
@@ -649,7 +649,7 @@ public sealed partial class QuickPanel : Window
             });
             pulses.Add(tile);
         }
-        AddGroup("Pulse colour", 8, pulses, () => Prefs.Style == "pulse" ? "Pulse colour" : "Pulse colour · for the Pulse style");
+        AddGroup("Pulse color", 8, pulses, () => Prefs.Style == "pulse" ? "Pulse color" : "Pulse color · for the Pulse style");
 
         // What to listen to
         var heading = new TextBlock { Text = "Listen to", FontSize = 12, LineHeight = 16 };

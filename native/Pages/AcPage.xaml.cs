@@ -33,7 +33,7 @@ public sealed partial class AcPage : Page, IDevicePage
     // Louvres: "1" to "5" are fixed positions, "swing" is a full swing and "default" lets the unit decide.
     // "swing_1" to "swing_5" swing over part of the range (set from the remote).
     static readonly string[] VerticalNames = ["Straight ahead", "Slightly down", "Halfway down", "Mostly down", "Straight down"];
-    static readonly string[] HorizontalNames = ["Far left", "Left", "Centre", "Right", "Far right"];
+    static readonly string[] HorizontalNames = ["Far left", "Left", "Center", "Right", "Far right"];
     static readonly string[] PartSwingNames = ["lower part", "lower middle", "middle", "upper middle", "upper part"];
     static readonly string[] FanLevelNames = ["Low", "Medium-low", "Medium", "Medium-high", "High"];
 

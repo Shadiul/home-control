@@ -154,7 +154,7 @@ public sealed partial class HomePage : Page
     void UpdateHero()
     {
         var now = DateTime.Now;
-        DateText.Text = now.ToString("dddd, d MMMM");
+        DateText.Text = now.ToString("dddd, MMMM d", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
         int h = now.Hour;
         bool night = h < 6 || h >= 18;
         GreetingText.Text = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";

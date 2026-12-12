@@ -201,6 +201,8 @@ public sealed partial class MainWindow : Window
             {
                 if (item?.Visibility == Visibility.Collapsed) continue;
                 ShowPage(tag);
+                // After any key press Windows outlines the focused item: focus it as a click would.
+                (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Root.XamlRoot) as Control)?.Focus(FocusState.Pointer);
                 await Task.Delay(900);
                 await SaveAsync(Root, Path.Combine(dir, $"{tag}-{theme}.png"));
                 if (tag == "settings" && ContentFrame.Content is SettingsPage sp)

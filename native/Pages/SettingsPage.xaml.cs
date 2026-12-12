@@ -85,7 +85,7 @@ public sealed partial class SettingsPage : Page
 
         // Tuya only gives out the local key through its cloud, so home network users need this once.
         string region = TuyaCloud.Regions.FirstOrDefault(r => r.Item1 == c.Cloud.Region).Item2 ?? c.Cloud.Region;
-        string saved = $"{region} data centre · Access ID and secret saved";
+        string saved = $"{region} data center · Access ID and secret saved";
         CloudExpander.Header = local ? "Get a light's local key" : "Tuya Cloud account";
         CloudExpander.Description = local
             ? "Contacts Tuya only when you click the button. Needed once, and again if you pair a light again."
