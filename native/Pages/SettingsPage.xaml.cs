@@ -58,12 +58,8 @@ public sealed partial class SettingsPage : Page
         DeviceVersion.SelectedItem = c.Device.Version;
         DeviceKey.Password = "";
         DeviceKey.PlaceholderText = c.Device.Key.Length > 0 ? "Saved. Leave blank to keep it." : "Not set";
-        bool cloud = c.Cloud.ApiKey.Length > 0 && c.Cloud.ApiSecret.Length > 0;
         DeviceExpander.Header = string.IsNullOrWhiteSpace(c.Device.Name) ? "Light" : c.Device.Name;
-        DeviceExpander.Description = (c.Device.Ip.Length > 0 ? $"Tuya · {c.Device.Ip} · " : "Tuya · no address yet · ") + (c.Device.Key.Length > 0 ? "local key saved" : "no local key")
-                                     + (cloud ? " · cloud backup on" : "");
-        string region = TuyaCloud.Regions.FirstOrDefault(r => r.Item1 == c.Cloud.Region).Item2 ?? c.Cloud.Region;
-        CloudExpander.Description = cloud ? $"{region} data centre · Access ID and secret saved" : "Not set up. Optional: a backup when the home network fails, and the way to get the light's local key.";
+        ShowConnection();
 
         Select(CloudRegion, c.Cloud.Region);
         CloudKey.Text = c.Cloud.ApiKey;
@@ -77,6 +73,31 @@ public sealed partial class SettingsPage : Page
         StartupToggle.IsEnabled = !AppInfo.Demo;
         syncing = false;
         LoadAcs();
+    }
+
+    /// <summary>Describes the chosen connection, and what the Tuya Cloud account is for with it.</summary>
+    void ShowConnection()
+    {
+        var c = A.Config;
+        bool cloud = c.Cloud.ApiKey.Length > 0 && c.Cloud.ApiSecret.Length > 0;
+        bool local = c.Connection == "local";
+        ConnCard.Description = c.Connection switch
+        {
+            "local" => "Directly over your Wi-Fi. Tuya Cloud is never used to control the light.",
+            "cloud" => "Over the internet, through Tuya Cloud. Music sync still uses the home network.",
+            _ => "Your Wi-Fi first, and Tuya Cloud when that fails",
+        };
+        DeviceExpander.Description = (c.Device.Ip.Length > 0 ? $"Tuya · {c.Device.Ip} · " : "Tuya · no address yet · ")
+                                     + (c.Device.Key.Length > 0 ? "local key saved" : "no local key")
+                                     + (cloud && c.Connection == "auto" ? " · cloud backup on" : "");
+
+        // Tuya only gives out the local key through its cloud, so home network users need this once.
+        string region = TuyaCloud.Regions.FirstOrDefault(r => r.Item1 == c.Cloud.Region).Item2 ?? c.Cloud.Region;
+        string saved = $"{region} data centre · Access ID and secret saved";
+        CloudExpander.Header = local ? "Get the light's local key" : "Tuya Cloud account";
+        CloudExpander.Description = local
+            ? "Contacts Tuya only when you click the button. Needed once, and again if you pair the light again."
+            : cloud ? saved : "Not set up. Needed to control the light through Tuya Cloud and to get its local key.";
     }
 
     /// <summary>One expandable row per air conditioner: name, address and status, with Rename and Remove inside.</summary>
@@ -209,6 +230,7 @@ public sealed partial class SettingsPage : Page
     {
         if (syncing || SelectedTag(ConnBox) is not { } mode) return;
         A.Config.Connection = mode;
+        ShowConnection();
         if (Save()) Reconnect();
     }
 

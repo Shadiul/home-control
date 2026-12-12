@@ -104,7 +104,8 @@ public sealed class MusicPrefs
 /// </summary>
 public sealed class AppConfig
 {
-    public string Connection { get; set; } = "auto"; // auto | local | cloud
+    /// <summary>local (home network only) | auto (home network, then Tuya Cloud) | cloud</summary>
+    public string Connection { get; set; } = "local";
     public DeviceConfig Device { get; set; } = new();
     public CloudConfig Cloud { get; set; } = new();
     public string Theme { get; set; } = "auto"; // auto | light | dark
@@ -154,7 +155,8 @@ public sealed class AppConfig
             }
         }
         var r0 = cfg.root;
-        cfg.Connection = OneOf(Str(r0, "connection", "auto"), "auto", "local", "cloud");
+        // The cloud is only used when it was chosen. A file without the setting is from when Automatic was the default.
+        cfg.Connection = OneOf(Str(r0, "connection", cfg.LoadedFromFile ? "auto" : "local"), "local", "auto", "cloud");
 
         var d = r0["device"] as JsonObject;
         cfg.Device.Id = Str(d, "id", cfg.Device.Id);

@@ -75,13 +75,13 @@
                 <!-- Connection -->
                 <StackPanel Spacing="4">
                     <TextBlock Text="Connection" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4" />
-                    <tk:SettingsCard Header="How the app reaches the light" Description="Automatic uses the home network and falls back to Tuya Cloud">
+                    <tk:SettingsCard x:Name="ConnCard" Header="How the app reaches the light" Description="…">
                         <tk:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE701;" />
                         </tk:SettingsCard.HeaderIcon>
                         <ComboBox x:Name="ConnBox" MinWidth="200" SelectionChanged="Conn_Changed" AutomationProperties.Name="How the app reaches the light">
-                            <ComboBoxItem Content="Automatic" Tag="auto" />
                             <ComboBoxItem Content="Home network only" Tag="local" />
+                            <ComboBoxItem Content="Automatic" Tag="auto" />
                             <ComboBoxItem Content="Tuya Cloud only" Tag="cloud" />
                         </ComboBox>
                     </tk:SettingsCard>

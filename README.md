@@ -4,7 +4,7 @@ Control a Tuya (Smart Life) Wi-Fi light and Gree air conditioners from Windows, 
 
 **Home Control 2.5** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
 same UI framework Windows 11's own apps use. It talks to the devices directly: the light's encrypted local protocol
-(Tuya 3.5), the Tuya Cloud API as a backup, the Gree air conditioner protocol and music analysis are all in C#.
+(Tuya 3.5), the Tuya Cloud API (optional), the Gree air conditioner protocol and music analysis are all in C#.
 Nothing else needs to be installed, and no server or account is needed for the air conditioners.
 
 ![Home: the time of day, scenes, and a card for the light and each air conditioner](docs/screenshots/home.png)
@@ -98,7 +98,8 @@ Pages are along the top: **Home**, **Light**, **Climate**, **Music sync**, and S
     ID, IP, protocol version and local key; open an air conditioner's row to rename or remove it.
     **Check connections** tests each way of reaching the light and fixes its IP address if it moved.
     **Find devices** looks for Gree air conditioners, pairs with new ones and updates addresses that changed.
-  - **Connection:** Automatic, Home network only or Tuya Cloud only, and the Tuya Cloud account, with
+  - **Connection:** you choose how the app reaches the light: **Home network only** (the default), **Automatic**
+    (home network first, Tuya Cloud when that fails) or **Tuya Cloud only**. Below it are the Tuya details, with
     **Save and get local key**.
   - **App:** theme, "Keep running next to the clock" and "Start with Windows".
   - **About:** the version, and a button to open the settings folder.
@@ -123,9 +124,12 @@ Uninstall from **Settings > Apps > Installed apps > Home Control**. Your setting
 - **Home network (fast, works without internet):** one encrypted connection kept open to the light
   (TCP 6668, Tuya protocol 3.5: AES-GCM with a per-session key). Commands take about 0.15 s.
   If the router gives the light a different IP, **Check connections** finds it and updates the setting.
-- **Tuya Cloud (backup):** works from anywhere with internet, slower (about 0.5 to 1 s).
+- **Tuya Cloud (optional):** works from anywhere with internet, slower (about 0.5 to 1 s). It needs an active "IoT
+  Core" subscription in your Tuya project; the free trial has to be renewed from time to time.
 
-"Automatic" tries the home network first and falls back to the cloud, retrying the home network after a minute.
+**Home network only** is the default, and never uses the cloud to control the light. Tuya is contacted only when you
+click **Save and get local key**. "Automatic" tries the home network first and falls back to the cloud, retrying the
+home network after a minute. Settings from before 2.5.1 keep the connection they had.
 
 ### Air conditioners
 
