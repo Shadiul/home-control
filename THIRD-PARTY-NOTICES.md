@@ -31,6 +31,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## References
+
+No code from these is included, but the protocols were checked against them:
+
+- [pywizlight](https://github.com/sbidy/pywizlight) (MIT, Copyright (c) 2020 Stephan Traub), for WiZ messages and scene
+  numbers.
+- The [WLED documentation](https://kno.wled.ge/), for WLED's JSON API and realtime packets.
+
 ## Libraries (NuGet packages, included in release builds)
 
 | Library | Licence | Copyright |

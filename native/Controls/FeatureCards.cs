@@ -39,6 +39,8 @@ public static class FeatureText
         [Keys.RoomTemp] = new("\uE9CA", "Measured by the device"),
         [Keys.Brightness] = new("\uE706", ""),
         [Keys.Colour] = new("\uE790", ""),
+        [Keys.Effect] = new("\uE945", "The light's own moving patterns"),
+        [Keys.EffectSpeed] = new("\uEC4A", "How fast the pattern moves"),
     };
 
     public static Entry For(Feature f)

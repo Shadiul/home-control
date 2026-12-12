@@ -27,12 +27,14 @@ public static class LightScenes
     public static LightCommand Command(string name) => All.First(s => s.Name == name).Command;
 
     /// <summary>Whether the light looks the way the scene leaves it.</summary>
-    public static bool Matches(this LightScene scene, LightState? st)
+    public static bool Matches(this LightScene scene, LightState? st, IReadOnlyList<Feature> features)
     {
         var c = scene.Command;
+        // A light that can't go as dim as the scene asks shows it at its lowest.
+        int Level(int wanted) => Math.Max(wanted, features.Find<RangeFeature>(Keys.Brightness)?.Min ?? 1);
         return st is { On: true } && (c.Kind == CommandKind.White
-            ? !st.IsColour && st.Brightness == c.Brightness && (!st.HasTemp || st.Temp == c.Temp)
-            : st.IsColour && st.H == c.H && st.S == c.S && st.V == c.V);
+            ? st.Mode == "white" && st.Brightness == Level(c.Brightness) && (!st.HasTemp || st.Temp == c.Temp)
+            : st.IsColour && st.H == c.H && st.S == c.S && st.V == Level(c.V));
     }
 }
 

@@ -327,12 +327,8 @@ public sealed partial class QuickPanel : Window
 
     void BuildBrightness(DeviceSession light)
     {
-        var bright = new FillSlider("Brightness", DeviceLook.Sun) { Minimum = 1, Maximum = 100, LargeChange = 10 };
-        bright.ValueChanged += v =>
-        {
-            var st = light.Light ?? new LightState();
-            light.Set(st.IsColour ? LightCommand.Colour(st.H, st.S, (int)v) : LightCommand.White((int)v, st.Temp));
-        };
+        var bright = new FillSlider("Brightness", DeviceLook.Sun) { Minimum = light.Features.Find<RangeFeature>(Keys.Brightness)?.Min ?? 1, Maximum = 100, LargeChange = 10 };
+        bright.ValueChanged += v => light.SetBrightness((int)v);
         Controls.Children.Add(bright);
         updaters.Add(p =>
         {
@@ -398,7 +394,7 @@ public sealed partial class QuickPanel : Window
             {
                 var st = light.Light;
                 tile.Colour = p.Accent;
-                tile.Show(p, scene.Matches(st), st != null, p.OnAccent);
+                tile.Show(p, scene.Matches(st, light.Features), st != null, p.OnAccent);
             });
             scenes.Add(tile);
         }

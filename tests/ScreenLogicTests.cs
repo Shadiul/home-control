@@ -108,7 +108,7 @@ public class ScreenLogicTests
             foreach (var scene in LightScenes.For(Sample(name).Features))
             {
                 var after = new DeviceState(D((Keys.Power, true), (Keys.Brightness, 50))).With(LightMap.ToChanges(scene.Command, Sample(name).Features));
-                Assert.True(scene.Matches(LightMap.FromDevice(after)), $"{scene.Name} on {name}");
+                Assert.True(scene.Matches(LightMap.FromDevice(after), Sample(name).Features), $"{scene.Name} on {name}");
             }
     }
 

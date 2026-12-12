@@ -146,8 +146,7 @@ sealed class LightCard : DeviceHomeCard
         brightSlider.ValueChanged += v =>
         {
             Use();
-            var st = Device.Light ?? new LightState();
-            Device.Set(st.IsColour ? LightCommand.Colour(st.H, st.S, (int)v) : LightCommand.White((int)v, st.Temp));
+            Device.SetBrightness((int)v);
         };
         // Warmth drives the bulb's colour, the card's light, the status, the chip and the house window.
         warmSlider.ValueChanged += v =>
@@ -177,6 +176,7 @@ sealed class LightCard : DeviceHomeCard
 
         var p = Palette.For(true);
         var amber = Paint.Hex(0xF2B45A);
+        brightSlider.Minimum = Device.Features.Find<RangeFeature>(Keys.Brightness)?.Min ?? 1;
         if (!brightSlider.IsDragging) brightSlider.Value = Math.Max(1, level);
         brightSlider.Text = brightValue.Text = known ? $"{Math.Max(1, level)}%" : "--";
         brightSlider.SetColours(p, Paint.Brush(0xFFFFFF, 0x1A),
@@ -194,7 +194,8 @@ sealed class LightCard : DeviceHomeCard
         if (st != null)
         {
             if (st.IsColour) chips.Add(ColorMath.HueName(st.H, st.S));
-            else if (hasTemp) chips.Add(st.Temp < 35 ? "Warm white" : st.Temp < 70 ? "Neutral white" : "Cool white");
+            else if (hasTemp && st.Mode == "white") chips.Add(st.Temp < 35 ? "Warm white" : st.Temp < 70 ? "Neutral white" : "Cool white");
+            if (LightPage.EffectName(Device) is { } effect) chips.Add(effect);
             chips.Add(st.Via == DeviceState.Cloud ? $"{Device.Driver.Name} Cloud" : "Home network");
         }
         Card.SetChips([.. chips]);

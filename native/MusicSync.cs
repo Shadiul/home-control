@@ -150,6 +150,9 @@ public sealed class MusicSync
         await light.Link.ApplyAsync(LightMap.ToChanges(st.IsColour
             ? LightCommand.Colour(st.H, st.S, st.V)
             : LightCommand.White(st.Brightness, st.Temp), light.Features));
+        // An effect that was running comes back too.
+        if (light.Has(Keys.Effect) && before.Text(Keys.Effect) is { } effect)
+            await light.Link.ApplyAsync(new Dictionary<string, object> { [Keys.Effect] = effect });
         if (!st.On) await light.Link.ApplyAsync(new Dictionary<string, object> { [Keys.Power] = false });
     }
 
