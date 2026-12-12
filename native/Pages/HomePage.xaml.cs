@@ -21,6 +21,7 @@ public sealed partial class HomePage : Page
 {
     static DeviceHub Hub => App.Instance!.Devices;
     static MusicSync Sync => App.Instance!.Sync;
+    static UpdateService Updates => App.Instance!.Updates;
 
     // ------------------------------------------------------------ scenes
 
@@ -59,7 +60,9 @@ public sealed partial class HomePage : Page
             Hub.ListChanged += BuildDevices;
             Sync.Changed += Refresh;
             Sync.Frame += OnMusicFrame;
+            Updates.Changed += ShowUpdate;
             BuildDevices();
+            ShowUpdate();
         };
         Unloaded += (_, _) =>
         {
@@ -67,6 +70,7 @@ public sealed partial class HomePage : Page
             Hub.ListChanged -= BuildDevices;
             Sync.Changed -= Refresh;
             Sync.Frame -= OnMusicFrame;
+            Updates.Changed -= ShowUpdate;
         };
     }
 
@@ -109,6 +113,52 @@ public sealed partial class HomePage : Page
     }
 
     void OnMusicFrame(MusicFrame f) => musicCard?.OnFrame(f);
+
+    // ------------------------------------------------------------ updates
+
+    static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
+    void ShowUpdate()
+    {
+        var u = Updates;
+        bool updated = u.UpdatedFrom.Length > 0, offer = u.Release != null && (!u.Dismissed || u.Stage is UpdateStage.Downloading or UpdateStage.Installing);
+        UpdateBar.Visibility = Show(updated || offer);
+        UpdateBar.IsOpen = updated || offer;
+        if (!updated && !offer) return;
+
+        bool failed = offer && u.Stage == UpdateStage.Failed, working = offer && u.Stage is UpdateStage.Downloading or UpdateStage.Installing;
+        UpdateBar.Severity = failed ? InfoBarSeverity.Error : offer ? InfoBarSeverity.Informational : InfoBarSeverity.Success;
+        UpdateBar.Title = offer ? $"Home Control {u.Release!.Version} is available" : $"Updated to {AppInfo.Version}";
+        UpdateBar.Message = !offer ? "Your devices and settings are as you left them." : u.Stage switch
+        {
+            UpdateStage.Downloading => $"Downloading, {u.Progress:P0}",
+            UpdateStage.Installing => "Installing. Home Control closes and opens again by itself.",
+            UpdateStage.Failed => u.Problem,
+            _ => u.CanInstall ? $"You have {AppInfo.Version}. Updating takes about a minute and keeps your settings."
+                              : $"You have {AppInfo.Version}, running without being installed. Download the new one from GitHub.",
+        };
+        UpdateBar.IsClosable = !working;
+        UpdateProgress.Visibility = Show(working);
+        UpdateProgress.IsIndeterminate = u.Stage == UpdateStage.Installing;
+        UpdateProgress.Value = u.Progress;
+        UpdateButton.Visibility = Show(offer && !working);
+        UpdateButton.Content = failed ? "Try again" : u.CanInstall ? "Update now" : "Get it on GitHub";
+        CancelUpdateButton.Visibility = Show(u.Stage == UpdateStage.Downloading);
+        WhatsNewButton.Visibility = Show(!working);
+    }
+
+    void Update_Click(object sender, RoutedEventArgs e) => _ = Updates.UpdateAsync();
+
+    void CancelUpdate_Click(object sender, RoutedEventArgs e) => Updates.Cancel();
+
+    void WhatsNew_Click(object sender, RoutedEventArgs e) => Updates.OpenPage();
+
+    void UpdateBar_Closed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (args.Reason != InfoBarCloseReason.CloseButton) return;
+        if (Updates.UpdatedFrom.Length > 0 && Updates.Release == null) Updates.DismissUpdated();
+        else Updates.Dismiss();
+    }
 
     void Add_Click(object sender, RoutedEventArgs e) => App.Instance!.Window.AddDevice();
 

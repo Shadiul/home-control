@@ -16,6 +16,7 @@ public partial class App : Application
     public DeviceHub Devices { get; private set; } = null!;
     public MusicEngine Music { get; }
     public MusicSync Sync { get; private set; } = null!;
+    public UpdateService Updates { get; private set; } = null!;
     public MainWindow Window { get; private set; } = null!;
     public DispatcherQueue UI { get; private set; } = null!;
     public bool TrayAvailable => tray?.IsCreated == true;
@@ -61,6 +62,7 @@ public partial class App : Application
         UI = DispatcherQueue.GetForCurrentThread();
         Devices = new DeviceHub(Config, Drivers.All(Config), a => UI.TryEnqueue(() => a()), Log);
         Sync = new MusicSync(Devices, Config, Music, UI);
+        Updates = new UpdateService(Config, AppInfo.Demo ? new DemoReleases() : new GitHubReleases(GitHubReleases.DefaultFolder), UI);
         Window = new MainWindow();
 
         string? selfTest = ArgValue("--self-test"), shots = ArgValue("--screenshots");
@@ -84,6 +86,7 @@ public partial class App : Application
             Log("Tray icon failed: " + ex);
         }
         Devices.Start();
+        Updates.Start();
         if (!args.Contains("--minimized") || !TrayAvailable) Window.ShowAndFocus();
         if (selfTest != null) _ = RunSelfTestAsync(selfTest);
     }

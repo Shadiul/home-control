@@ -53,8 +53,17 @@ public sealed partial class MainWindow : Window
         App.Instance.Devices.Changed += UpdateNav; // what a light can do is only certain after its first read
         UpdateNav();
 
+        App.Instance.Updates.Changed += ShowUpdateDot;
+
         ApplyTheme(App.Instance.Config.Theme);
         Nav.SelectedItem = HomeNav;
+    }
+
+    /// <summary>A dot on the Settings gear while a new version waits there.</summary>
+    void ShowUpdateDot()
+    {
+        if (Nav.SettingsItem is not NavigationViewItem settings) return;
+        settings.InfoBadge = App.Instance!.Updates.Release != null ? new InfoBadge { Style = (Style)Application.Current.Resources["AttentionDotInfoBadgeStyle"] } : null;
     }
 
     /// <summary>A page for each kind of device there is, and Music sync when a light can follow it.</summary>

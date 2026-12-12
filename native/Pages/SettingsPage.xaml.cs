@@ -36,6 +36,7 @@ public sealed partial class SettingsPage : Page
         Loaded += (_, _) => Load();
         A.Devices.ListChanged += LoadDevices;
         A.Devices.Changed += UpdateStatus;
+        A.Updates.Changed += ShowUpdate;
         ActualThemeChanged += (_, _) => UpdateStatus();
         Load();
     }
@@ -60,6 +61,8 @@ public sealed partial class SettingsPage : Page
 
         Select(ThemeBox, c.Theme);
         TrayToggle.IsOn = c.CloseToTray;
+        AutoUpdateToggle.IsOn = c.Updates.Auto;
+        ShowUpdate();
         // The demo can't add itself to the startup list.
         StartupToggle.IsOn = !AppInfo.Demo && WinIntegration.StartupEnabled;
         StartupToggle.IsEnabled = !AppInfo.Demo;
@@ -436,6 +439,53 @@ public sealed partial class SettingsPage : Page
             StartupToggle.IsOn = WinIntegration.StartupEnabled;
             syncing = false;
         }
+    }
+
+    // ------------------------------------------------------------ updates
+
+    void ShowUpdate()
+    {
+        var u = A.Updates;
+        bool downloading = u.Stage == UpdateStage.Downloading, busy = u.Busy;
+        UpdateCard.Header = u.Release != null ? $"Home Control {u.Release.Version} is available" : $"Home Control {AppInfo.Version}";
+        UpdateCard.Description = u.Stage switch
+        {
+            UpdateStage.Checking => "Looking for a new version…",
+            UpdateStage.Downloading => $"Downloading, {u.Progress:P0}",
+            UpdateStage.Installing => "Installing. Home Control closes and opens again by itself.",
+            UpdateStage.Failed => u.Problem,
+            UpdateStage.Available => u.CanInstall ? $"You have {AppInfo.Version}. The download is deleted once it's installed."
+                                                  : $"You have {AppInfo.Version}, running without being installed. Download the new one from GitHub.",
+            UpdateStage.Current => $"You have the newest version. Checked {When(u.Checked)}.",
+            _ => "Updates come from the project's releases on GitHub.",
+        };
+        UpdateProgress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        UpdateProgress.IsIndeterminate = !downloading;
+        UpdateProgress.Value = u.Progress;
+        WhatsNewButton.Visibility = u.Release != null && !busy ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButton.Content = downloading ? "Cancel" : u.Release == null ? u.Stage == UpdateStage.Failed ? "Try again" : "Check for updates"
+            : u.Stage == UpdateStage.Failed ? "Try again" : u.CanInstall ? "Update now" : "Get it on GitHub";
+        UpdateButton.IsEnabled = !busy || downloading;
+        UpdateButton.Style = (Style)Application.Current.Resources[u.Release != null && !busy ? "AccentButtonStyle" : "DefaultButtonStyle"];
+    }
+
+    static string When(DateTime? at) => at is not { } t ? "just now" : t.Date == DateTime.Today ? $"today at {t:t}" : $"on {t:d MMMM}";
+
+    void Update_Click(object sender, RoutedEventArgs e)
+    {
+        var u = A.Updates;
+        if (u.Stage == UpdateStage.Downloading) u.Cancel();
+        else if (u.Release != null) _ = u.UpdateAsync();
+        else _ = u.CheckAsync();
+    }
+
+    void WhatsNew_Click(object sender, RoutedEventArgs e) => A.Updates.OpenPage();
+
+    void AutoUpdate_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (syncing) return;
+        A.Config.Updates.Auto = AutoUpdateToggle.IsOn;
+        Save();
     }
 
     void OpenConfig_Click(object sender, RoutedEventArgs e) => WinIntegration.OpenFolder(AppInfo.ConfigDir);

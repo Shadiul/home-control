@@ -24,7 +24,8 @@ You don't need any devices to work on the app:
 - `HomeControl.exe --demo --screenshots <folder>` renders every page and quick panel tab, in light and dark themes,
   without showing a window. Please attach before/after screenshots to pull requests that change the UI.
 - `probe\` is a console program for trying protocol code against a real device (`Probe.exe find` lists what every driver
-  finds on your network; `Probe.exe gree` finds, pairs and reads Gree air conditioners).
+  finds on your network; `Probe.exe gree` finds, pairs and reads Gree air conditioners;
+  `Probe.exe update` shows what the update check finds).
 
 `dotnet test tests` runs the tests. They need no devices or network.
 
@@ -41,6 +42,7 @@ installer and the portable zip.
 - `native/Pages/`, `native/Shell/` (tray, quick panel, startup), `native/Controls/`, `native/Art/` (drawings). Screens
   work from `App.Devices` and each device's features, and never from its brand. `Controls/FeatureCards.cs` makes a
   control for any feature, and `Controls/DeviceParts.cs` has the icons, colours and tabs the screens share.
+- `native/Core/Updates.cs` finds, downloads and checks new releases; `native/UpdateService.cs` is how the screens use it.
 - `native/MusicSync.cs`: which light follows the music, and putting it back afterwards.
 - `native/Music/`: audio capture, analysis and the music sync engine.
 
@@ -77,7 +79,8 @@ People will run this against hardware they paid for, so:
   and never send commands you've only guessed.
 - Read before you write, and change only what the user asked for. If you have to take control of something (a mode
   the phone app normally runs), give it back when the app stops, errors or quits.
-- Keep everything on the local network unless the device has no local control. No telemetry, no third-party servers.
+- Keep everything on the local network unless the device has no local control. No telemetry, no third-party servers. (The daily
+  update check only asks GitHub for the newest release, and can be turned off.)
 - Keys and passwords stay in the user's settings file (`%APPDATA%\Home Control\config.json`). Never log them, put
   them in error messages or commit them. Use the demo or made-up values in tests, docs and screenshots.
 

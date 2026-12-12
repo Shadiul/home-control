@@ -2,7 +2,7 @@
 
 Control a Tuya (Smart Life) Wi-Fi light and Gree air conditioners from Windows, over your home network.
 
-**Home Control 2.9** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
+**Home Control 2.10** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
 same UI framework Windows 11's own apps use. It talks to the devices directly: the light's encrypted local protocol
 (Tuya 3.5), the Tuya Cloud API (optional), the Gree air conditioner protocol and music analysis are all in C#.
 Nothing else needs to be installed, and no server or account is needed for the air conditioners.
@@ -22,6 +22,8 @@ The screenshots show the app's demo devices.
 1. Download the latest `HomeControl-<version>-setup-x64.exe` from [Releases](../../releases) and run it. It installs for
    your account only, with no admin rights, and your settings are kept across updates.
 2. Open **Home Control** from the Start menu and click **Add device**: see [First-time setup](#first-time-setup).
+
+From then on the app updates itself: see [Updates](#updates).
 
 Prefer no installer? Extract `HomeControl-<version>-portable-x64.zip` anywhere and run `HomeControl.exe`.
 `SHA256SUMS.txt` has each file's checksum.
@@ -115,6 +117,7 @@ only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**
     (home network first, Tuya Cloud when that fails) or **Tuya Cloud only**. Below it are the Tuya details, with
     **Save and get local key**.
   - **App:** theme, "Keep running next to the clock" and "Start with Windows".
+  - **Updates:** check for a new version, and whether to look every day.
   - **About:** the version, and a button to open the settings folder.
 - **Notification area icon:** click to open the **quick panel** just above the taskbar. It has a tab per device
   and one for music sync, each with a picture of the device lit by its state, its name
@@ -132,6 +135,17 @@ only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**
 - Only one copy runs at a time; opening it again brings the window forward.
 
 Uninstall from **Settings > Apps > Installed apps > Home Control**. Your settings are kept.
+
+## Updates
+
+Once a day, Home Control asks GitHub which release is the newest. When there's a newer one, a notice appears on Home, in
+Settings and on the notification-area icon's menu. **Update now** downloads it, checks it against the release's published
+checksum, installs it and opens the app again; your settings and devices stay as they are. Nothing is installed without
+that click.
+
+- The download is deleted after installing, and also when it's cancelled or fails.
+- Nothing about you or your devices is sent. Turn the daily check off in Settings > Updates.
+- The portable copy can't replace itself, so it links to the download instead.
 
 ## How it connects
 
