@@ -151,7 +151,7 @@ public sealed class AddDeviceGuide
     {
         var list = new StackPanel { Spacing = 8, Children = { Say("What do you want to add?") } };
         foreach (var d in hub.Drivers.Where(d => d.About.Length > 0))
-            list.Children.Add(Row(d.Kind, d.Name, d.About, "›", () =>
+            list.Children.Add(Row(d.Kind, d.Name, d.Unproven ? d.About + ". New: not yet tried with a real device" : d.About, "›", () =>
             {
                 driver = d;
                 Search();
@@ -325,11 +325,15 @@ public sealed class AddDeviceGuide
                 }
             foreach (var b in boxes) b.Store(record.SetDetail);
             var target = reconnect ?? (which?.SelectedItem as ComboBoxItem)?.Tag as DeviceSession;
-            if (hub.Sessions.FirstOrDefault(s => s != target && s.Record.Driver == record.Driver && s.Record.HardwareId == record.HardwareId) is { } same)
+            // Some brands only tell their ID once they're read, so this is checked again after that.
+            bool AlreadyHere()
             {
+                if (record.HardwareId.Length == 0
+                    || hub.Sessions.FirstOrDefault(s => s != target && s.Record.Driver == record.Driver && s.Record.HardwareId == record.HardwareId) is not { } same) return false;
                 Error($"That's {same.Name}, which is already added.");
-                return;
+                return true;
             }
+            if (AlreadyHere()) return;
 
             bool hasSecret = !ask;
             try
@@ -348,7 +352,15 @@ public sealed class AddDeviceGuide
                 Step(title, Busy("Connecting to the device…"));
                 var ct = work.Token;
                 var state = await hub.TryAsync(record, ct);
-                if (!ct.IsCancellationRequested) Save(record, target, state);
+                if (ct.IsCancellationRequested) return;
+                if (byHand && hub.Sessions.Any(s => s != target && s.Record.Driver == record.Driver && s.Record.HardwareId == record.HardwareId))
+                {
+                    Show();
+                    AlreadyHere();
+                    record.HardwareId = ""; // another address gets another answer
+                    return;
+                }
+                Save(record, target, state);
             }
             catch (OperationCanceledException)
             {
@@ -358,7 +370,7 @@ public sealed class AddDeviceGuide
             {
                 Show(); // with everything still filled in
                 Button? anyway = null;
-                if (hasSecret)
+                if (hasSecret && record.HardwareId.Length > 0)
                 {
                     // It may only be off or out of reach right now.
                     anyway = new Button { Content = "Save anyway" };
@@ -439,6 +451,7 @@ public sealed class AddDeviceGuide
             Kinds.Climate => "Connected. It's now: " + DetailBox.Lower(new ClimateState(state).Describe()) + ".",
             _ => "Connected.",
         };
+        if (session.Driver.Unproven) now += $" Support for {session.Driver.Name} is new: if something is off, please report it on GitHub.";
         var mark = new FontIcon
         {
             Glyph = state == null ? "" : "", FontSize = 28, HorizontalAlignment = HorizontalAlignment.Left,

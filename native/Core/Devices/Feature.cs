@@ -53,6 +53,9 @@ public static class Keys
     /// <summary>0 (warm) to 100 (cool).</summary>
     public const string WhiteTemp = "white_temp";
     public const string Colour = "colour";
+    /// <summary>A choice of the light's own moving patterns or scenes. Its first option is the plain look.</summary>
+    public const string Effect = "effect";
+    public const string EffectSpeed = "effect_speed";
 
     // Climate
     public const string Mode = "mode";

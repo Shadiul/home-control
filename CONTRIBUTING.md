@@ -39,6 +39,7 @@ installer and the portable zip.
     `DeviceSession.cs` (one device's live state) and `DeviceHub.cs` (all of them). The drivers are there too, and so
     are the scenes (`Scenes.cs`), which work out their changes from what each device can do.
   - Protocols. Tuya: `TuyaLight.cs`, `TuyaLink.cs`, `TuyaProtocol.cs`, `TuyaCloud.cs`. Gree: `Gree.cs`.
+    WiZ: `Wiz.cs`. `HomeNetwork.cs` and `Mdns.cs` are for any driver.
 - `native/Pages/`, `native/Shell/` (tray, quick panel, startup), `native/Controls/`, `native/Art/` (drawings). Screens
   work from `App.Devices` and each device's features, and never from its brand. `Controls/FeatureCards.cs` makes a
   control for any feature, and `Controls/DeviceParts.cs` has the icons, colours and tabs the screens share.
@@ -48,27 +49,14 @@ installer and the portable zip.
 
 ## Adding support for a device
 
-Each brand has a **driver**, and the app never needs to know which one it's talking to:
-
-1. Write an `IDeviceDriver`: how to find the brand's devices, how to pair with one, and what to save for it.
-2. Write its `IDeviceLink`: what the device can do (a list of `Feature`s), how to read it and how to change it. Use
-   the keys in `Keys` wherever one fits, so the app knows what they mean.
-   Set `OnlyInModes` and `TurnsOff` on a feature that depends on the mode or excludes another.
-3. Fill in `About` and `SearchTips`, which the **Add device** guide shows.
-4. If the user has to enter something, such as a key, set `Needs` on what you find and list the fields in `Details`: the
-   guide and Settings ask for them. A `Lookup` can fetch them from the user's account with the brand, and
-   `PairingChangesId` lets a device that was paired again be recognised.
-5. Add the driver to `Drivers.All`.
-
-`GreeDriver.cs` is the shortest example to start from. There's no screen to write: the guide, Home, the pages, the quick
-panel and the tray menu are made from the driver and its features. Standard keys get the drawn controls (the bulb, the temperature dial, the
-mode cards), and any other feature gets a plain switch, slider, list, colour button or reading under More options.
-Devices that are neither lights nor air conditioners (`Kinds.Other`) get a page of those. Temperatures are in °C.
+Each brand is a **driver**: one or two files that find its devices and translate its protocol. There's no screen to
+write. [docs/adding-a-brand.md](docs/adding-a-brand.md) explains the parts, and
+[`tests/ExampleDriver.cs`](tests/ExampleDriver.cs) is a complete one to copy.
 
 Whatever the device:
 
-1. Add a `probe` command that finds the device and reads it, so others with the same device can test without the app.
-2. Add tests for anything that translates values, as `tests/MapTests.cs` does. They run without the device.
+1. Check that `Probe.exe find` lists it, so others with the same device can test without the app.
+2. Test it against a pretend device, as `tests/ExampleDriverTests.cs` does. Tests run without the real one.
 3. Say in the pull request exactly which models and firmware you tested.
 
 ### Safety rules for device code
@@ -79,8 +67,8 @@ People will run this against hardware they paid for, so:
   and never send commands you've only guessed.
 - Read before you write, and change only what the user asked for. If you have to take control of something (a mode
   the phone app normally runs), give it back when the app stops, errors or quits.
-- Keep everything on the local network unless the device has no local control. No telemetry, no third-party servers. (The daily
-  update check only asks GitHub for the newest release, and can be turned off.)
+- Keep everything on the local network unless the device has no local control. No telemetry, no third-party
+  servers. (The daily update check only asks GitHub for the newest release, and can be turned off.)
 - Keys and passwords stay in the user's settings file (`%APPDATA%\Home Control\config.json`). Never log them, put
   them in error messages or commit them. Use the demo or made-up values in tests, docs and screenshots.
 

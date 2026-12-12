@@ -319,6 +319,11 @@ public sealed partial class LightPage : Page, IDevicePage
         return button;
     }
 
+    /// <summary>The light's own scene or effect that's running, or null when it's a plain look.</summary>
+    public static string? EffectName(DeviceSession device) =>
+        device.Features.Find<ChoiceFeature>(Keys.Effect) is { } f && device.Shown?.Text(Keys.Effect) is { } now && now != f.Options[0].Value
+            ? f.Options.FirstOrDefault(o => o.Value == now)?.Name : null;
+
     static string WhiteName(int temp) => temp < 35 ? "Warm white" : temp < 70 ? "Neutral white" : "Cool white";
 
     // ------------------------------------------------------------ showing the light
@@ -358,7 +363,7 @@ public sealed partial class LightPage : Page, IDevicePage
             int level = st == null ? 0 : colour ? st.V : st.Brightness;
             var lightColour = st != null ? ToColor(st.Rgb) : Paint.Hex(0xFFC47E);
             bulb.Show(on, lightColour, level / 100.0);
-            string shade = st == null ? "" : colour ? ColourName(st) : WhiteName(st.Temp);
+            string shade = st == null ? "" : colour ? ColourName(st) : st.Mode == "scene" ? EffectName(device) ?? "Scene" : WhiteName(st.Temp);
             Headline.Text = st == null ? (kind == "busy" ? "Connecting…" : "Unknown")
                 : MusicHere ? "Music sync is running"
                 : !on ? "Off" : !dims ? "On" : $"{shade} · {level}%";
@@ -375,7 +380,7 @@ public sealed partial class LightPage : Page, IDevicePage
                 : null;
 
             // Mode tiles
-            ShowModeTile(whiteTile, known && !colour, p);
+            ShowModeTile(whiteTile, st?.Mode == "white", p);
             ShowModeTile(colourTile, known && colour, p);
             // Only what this light can do: no tiles when there's nothing to choose between.
             ModeTiles.Visibility = Show(hasColour && hasWhite);
@@ -385,6 +390,7 @@ public sealed partial class LightPage : Page, IDevicePage
             SwitchOnlyText.Visibility = Show(!dims && !hasColour && !hasTemp);
             if (st != null)
             {
+                brightness.Minimum = device.Features.Find<RangeFeature>(Keys.Brightness)?.Min ?? 1;
                 if (!brightness.IsDragging) brightness.Value = Math.Max(1, level);
                 if (!warmth.IsDragging) warmth.Value = st.Temp;
                 if (colour)
@@ -438,7 +444,7 @@ public sealed partial class LightPage : Page, IDevicePage
             ScenePanel.Visibility = Show(offered.Count > 0);
             foreach (var (button, ring, scene) in sceneButtons)
             {
-                bool active = scene.Matches(st);
+                bool active = scene.Matches(st, device.Features);
                 button.Visibility = Show(offered.Contains(scene));
                 ring.BorderBrush = Palette.B(active ? p.Accent : Paint.Hex(0, 0));
                 AutomationProperties.SetItemStatus(button, active ? "Active" : "");
@@ -499,11 +505,7 @@ public sealed partial class LightPage : Page, IDevicePage
 
     void Brightness_Changed()
     {
-        if (syncing) return;
-        var st = Device?.Light;
-        Send(st?.IsColour == true
-            ? LightCommand.Colour(lastH, lastS, CurrentLevel())
-            : LightCommand.White(CurrentLevel(), (int)warmth.Value));
+        if (!syncing) Device?.SetBrightness(CurrentLevel());
     }
 
     void Temp_Changed()

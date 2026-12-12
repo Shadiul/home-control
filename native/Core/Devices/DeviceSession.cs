@@ -125,6 +125,9 @@ public sealed class DeviceSession : IDisposable
 
     public void Set(LightCommand command) => Set(LightMap.ToChanges(command, Features));
 
+    /// <summary>Only the brightness (and on): a colour, scene or effect the light shows stays.</summary>
+    public void SetBrightness(int percent) => Set(new Dictionary<string, object> { [Keys.Power] = true, [Keys.Brightness] = percent });
+
     public void Toggle(string key) => Set(key, Shown?.Bool(key) != true);
 
     public void TogglePower() => Toggle(Keys.Power);

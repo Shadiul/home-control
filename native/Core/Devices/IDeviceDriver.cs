@@ -24,6 +24,12 @@ public interface IDeviceDriver
     /// <summary>What it supports, for the list of brands when adding a device ("Air conditioners that use the Gree+ app").</summary>
     string About => "";
 
+    /// <summary>
+    /// Built from the brand's published protocol, and not yet tried with a real device. The app says so when adding
+    /// one. Take it out once someone has used it.
+    /// </summary>
+    bool Unproven => false;
+
     /// <summary>What to check when a search doesn't find a device, as sentences for the user.</summary>
     string SearchTips => "Check that it has power and is on the same network as this PC.";
 
@@ -118,7 +124,7 @@ public sealed record FoundDevice(string Driver, string Kind, string HardwareId, 
 /// <summary>The connection to one saved device. Its methods run on background threads.</summary>
 public interface IDeviceLink : IDisposable
 {
-    /// <summary>What the device can do. May get shorter after the first read, when a model lacks something.</summary>
+    /// <summary>What the device can do. May change after the first read, once the device has said what it is.</summary>
     IReadOnlyList<Feature> Features { get; }
 
     /// <summary>What's still missing before it can connect, as a sentence for the user, or null when it's ready.</summary>
@@ -173,7 +179,7 @@ public static class Drivers
 {
     public static IReadOnlyList<IDeviceDriver> All(AppConfig config)
     {
-        IDeviceDriver[] all = [new TuyaDriver(config), new GreeDriver()];
+        IDeviceDriver[] all = [new TuyaDriver(config), new GreeDriver(), new WizDriver(), new WledDriver()];
         if (!config.IsDemo) return all;
         IEnumerable<IDeviceDriver> demo = all.Select(d => new DemoDriver(d));
         return (config.Devices.Any(d => d.Driver == SampleDriver.DriverId) ? demo.Append(new SampleDriver()) : demo).ToList();

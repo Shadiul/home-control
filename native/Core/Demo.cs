@@ -36,19 +36,35 @@ public static class Demo
     }
 
     /// <summary>What each sample device is doing when the demo starts.</summary>
-    internal static Dictionary<string, object> StartState(DeviceRecord r) => r.Kind switch
+    internal static Dictionary<string, object> StartState(DeviceRecord r, IReadOnlyList<Feature>? features = null)
+    {
+        var known = Known(r);
+        if (features == null) return known;
+        // A plain starting value for whatever else it can do, and nothing it can't.
+        return features.ToDictionary(f => f.Key, f => known.GetValueOrDefault(f.Key) ?? f switch
+        {
+            ToggleFeature => false,
+            RangeFeature x => x.Min + (x.Max - x.Min) / 2,
+            ChoiceFeature c => c.Options[0].Value,
+            ColourFeature => new HueSat(200, 80),
+            _ => 0,
+        });
+    }
+
+    static Dictionary<string, object> Known(DeviceRecord r) => r.Kind switch
     {
         Kinds.Light => LightMap.ToDevice(new LightState { On = true, Brightness = 70, Temp = 35, H = 30, S = 80 }).Values.ToDictionary(),
-        _ when r.HardwareId.EndsWith('1') => AcMap.ToValues(new Dictionary<string, int>
+        Kinds.Climate when r.HardwareId.EndsWith('1') => AcMap.ToValues(new Dictionary<string, int>
         {
             ["Pow"] = 1, ["Mod"] = AcState.Cool, ["SetTem"] = 24, ["TemSen"] = 66, ["WdSpd"] = 3, ["SwUpDn"] = 4,
             ["SwingLfRig"] = 1, ["Lig"] = 1, ["Health"] = 1, ["Tur"] = 0, ["Quiet"] = 0, ["SwhSlp"] = 0, ["Blo"] = 0,
         }),
-        _ => AcMap.ToValues(new Dictionary<string, int>
+        Kinds.Climate => AcMap.ToValues(new Dictionary<string, int>
         {
             ["Pow"] = 0, ["Mod"] = AcState.Cool, ["SetTem"] = 26, ["TemSen"] = 67, ["WdSpd"] = 0, ["SwUpDn"] = 0,
             ["SwingLfRig"] = 0, ["Lig"] = 1, ["SwhSlp"] = 1, ["Health"] = 0, ["Tur"] = 0, ["Quiet"] = 0, ["Blo"] = 0,
         }),
+        _ => new() { [Keys.Power] = true },
     };
 }
 
@@ -62,6 +78,7 @@ public sealed class DemoDriver(IDeviceDriver real) : IDeviceDriver
     public string Name => real.Name;
     public string Kind => real.Kind;
     public string About => real.About;
+    public bool Unproven => real.Unproven;
     public string SearchTips => real.SearchTips;
     public bool PairingChangesId => real.PairingChangesId;
     public IDetailLookup? Lookup => real.Lookup is { } l ? new DemoLookup(l) : null;
@@ -74,6 +91,11 @@ public sealed class DemoDriver(IDeviceDriver real) : IDeviceDriver
         var here = known.Select(k => new FoundDevice(Id, k.Kind, k.HardwareId, k.Name, k.Address)).ToList();
         if (Id == GreeDriver.DriverId)
             return [.. here, New(Kinds.Climate, "020000000003", "Office", "192.168.1.62", null), New(Kinds.Climate, "020000000009", "Refuses", "192.168.1.69", null)];
+        if (Id == WizDriver.DriverId)
+            return [.. here, New(Kinds.Light, "demo00000001", "WiZ colour light", "192.168.1.64", null) with { Settings = new Dictionary<string, string> { ["module"] = "ESP01_SHRGB_03" } },
+                    New(Kinds.Other, "demo00000002", "WiZ plug", "192.168.1.65", null) with { Settings = new Dictionary<string, string> { ["module"] = "ESP10_SOCKET_06" } }];
+        if (Id == WledDriver.DriverId)
+            return [.. here, New(Kinds.Light, "demo00000003", "Desk strip", "192.168.1.66", null)];
         // The first light was paired again: it answers at its address with a new ID, and not with the old one.
         var again = here.FirstOrDefault(f => f.HardwareId == "demo-light");
         return
@@ -96,7 +118,9 @@ public sealed class DemoDriver(IDeviceDriver real) : IDeviceDriver
     public IDeviceLink Connect(DeviceRecord device)
     {
         using var link = real.Connect(device); // only asked what it can do; links don't touch the network until used
-        return new DemoLink(link.Features, Demo.StartState(device)) { WrongKey = device.Get("key").StartsWith("wrong") };
+        var start = Demo.StartState(device, link.Features);
+        bool wrong = device.Get("key").StartsWith("wrong");
+        return link is ILiveColour ? new DemoLiveLink(link.Features, start) { WrongKey = wrong } : new DemoLink(link.Features, start) { WrongKey = wrong };
     }
 }
 
@@ -119,7 +143,7 @@ sealed class DemoLookup(IDetailLookup real) : IDetailLookup
 }
 
 /// <summary>A simulated device: remembers what it's told.</summary>
-public sealed class DemoLink(IReadOnlyList<Feature> features, Dictionary<string, object> start) : IDeviceLink, ILiveColour, IConnectionCheck
+public class DemoLink(IReadOnlyList<Feature> features, Dictionary<string, object> start) : IDeviceLink, IConnectionCheck
 {
     readonly object gate = new();
     DeviceState state = new(start);
@@ -144,14 +168,20 @@ public sealed class DemoLink(IReadOnlyList<Feature> features, Dictionary<string,
     public async Task<Applied> ApplyAsync(IReadOnlyDictionary<string, object> changes, CancellationToken ct = default)
     {
         await Task.Delay(80, ct);
-        lock (gate) state = state.With(changes);
-        return new Applied(changes);
+        var values = new Dictionary<string, object>(changes);
+        // As on real lights: an effect replaces the plain look, and picking a colour or white ends the effect.
+        if (features.Find<ChoiceFeature>(Keys.Effect) is { } effects)
+        {
+            string plain = effects.Options[0].Value;
+            if (changes.TryGetValue(Keys.Effect, out var e))
+            {
+                if (features.Has(Keys.LightMode)) values[Keys.LightMode] = e is string s && s != plain ? "scene" : "white";
+            }
+            else if (changes.Keys.Any(k => k is Keys.LightMode or Keys.Colour or Keys.WhiteTemp)) values[Keys.Effect] = plain;
+        }
+        lock (gate) state = state.With(values);
+        return new Applied(values);
     }
-
-    public Task LiveBeginAsync(CancellationToken ct = default) =>
-        ApplyAsync(new Dictionary<string, object> { [Keys.Power] = true, [Keys.LightMode] = "music" }, ct);
-
-    public void LiveSend(double h, double s, double v) { } // the app's own glow shows the colours
 
     public async Task<List<CheckStep>> CheckAsync(CancellationToken ct = default)
     {
@@ -160,7 +190,16 @@ public sealed class DemoLink(IReadOnlyList<Feature> features, Dictionary<string,
     }
 
     public void Reset() { }
-    public void Dispose() { }
+    public void Dispose() => GC.SuppressFinalize(this);
+}
+
+/// <summary>A simulated light that can follow music, as the real ones of its brand can.</summary>
+public sealed class DemoLiveLink(IReadOnlyList<Feature> features, Dictionary<string, object> start) : DemoLink(features, start), ILiveColour
+{
+    public Task LiveBeginAsync(CancellationToken ct = default) =>
+        ApplyAsync(new Dictionary<string, object> { [Keys.Power] = true, [Keys.LightMode] = "music" }, ct);
+
+    public void LiveSend(double h, double s, double v) { } // the app's own glow shows the colours
 }
 
 /// <summary>
@@ -226,6 +265,6 @@ public sealed class SampleDriver : IDeviceDriver
     public IDeviceLink Connect(DeviceRecord device)
     {
         var s = Samples.First(x => x.Id == device.HardwareId);
-        return new DemoLink(s.Features, s.Start);
+        return new DemoLiveLink(s.Features, s.Start);
     }
 }

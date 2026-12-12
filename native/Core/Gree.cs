@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -90,20 +89,10 @@ public static class GreeProtocol
 
     // ------------------------------------------------------------ transport
 
-    internal static Socket NewSocket()
-    {
-        var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { EnableBroadcast = true };
-        // Windows otherwise fails the next receive when any target answers "port unreachable".
-        const int SIO_UDP_CONNRESET = unchecked((int)0x9800000C);
-        try { s.IOControl(SIO_UDP_CONNRESET, [0, 0, 0, 0], null); } catch (Exception) { }
-        s.Bind(new IPEndPoint(IPAddress.Any, 0));
-        return s;
-    }
-
     /// <summary>Sends one request and waits for the reply from that address.</summary>
     public static async Task<JsonObject> ExchangeAsync(string ip, string request, int timeoutMs)
     {
-        using var s = NewSocket();
+        using var s = HomeNetwork.UdpSocket();
         var target = new IPEndPoint(IPAddress.Parse(ip), Port);
         await s.SendToAsync(Encoding.UTF8.GetBytes(request), target);
         var buf = new byte[65535];
@@ -231,17 +220,17 @@ public static class Gree
     /// </summary>
     public static async Task<List<GreeFound>> ScanAsync(IEnumerable<string> knownIps, int listenMs = 3000)
     {
-        using var s = GreeProtocol.NewSocket();
+        using var s = HomeNetwork.UdpSocket();
         var scan = "{\"t\":\"scan\"}"u8.ToArray();
         var targets = new List<IPAddress> { IPAddress.Broadcast };
         foreach (var ip in knownIps)
             if (IPAddress.TryParse(ip, out var a)) targets.Add(a);
-        foreach (var (addr, mask) in LocalSubnets())
+        foreach (var (addr, mask) in HomeNetwork.LocalSubnets())
         {
-            uint net = ToUInt(addr) & ToUInt(mask), size = ~ToUInt(mask);
+            uint net = HomeNetwork.ToUInt(addr) & HomeNetwork.ToUInt(mask), size = ~HomeNetwork.ToUInt(mask);
             if (size > 1024) continue; // only small home networks
-            targets.Add(FromUInt(net | size));
-            for (uint h = 1; h < size; h++) targets.Add(FromUInt(net | h));
+            targets.Add(HomeNetwork.FromUInt(net | size));
+            for (uint h = 1; h < size; h++) targets.Add(HomeNetwork.FromUInt(net | h));
         }
 
         var found = new Dictionary<string, GreeFound>();
@@ -291,7 +280,7 @@ public static class Gree
         }
         cts.CancelAfter(300);
         await receive;
-        lock (found) return found.Values.OrderBy(f => ToUInt(IPAddress.Parse(f.Ip))).ToList();
+        lock (found) return found.Values.OrderBy(f => HomeNetwork.ToUInt(IPAddress.Parse(f.Ip))).ToList();
     }
 
     /// <summary>Pairs with a unit and returns its own key. Newer modules only pair with GCM, older with ECB.</summary>
@@ -320,25 +309,4 @@ public static class Gree
         }
         throw new LedException($"The air conditioner at {ip} didn't accept pairing.");
     }
-
-    static IEnumerable<(IPAddress Addr, IPAddress Mask)> LocalSubnets()
-    {
-        foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
-        {
-            if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-            var props = nic.GetIPProperties();
-            if (props.GatewayAddresses.Count == 0) continue; // virtual switches, VPN adapters without a route out
-            foreach (var u in props.UnicastAddresses)
-                if (u.Address.AddressFamily == AddressFamily.InterNetwork && u.IPv4Mask != null)
-                    yield return (u.Address, u.IPv4Mask);
-        }
-    }
-
-    static uint ToUInt(IPAddress a)
-    {
-        var b = a.GetAddressBytes();
-        return (uint)(b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]);
-    }
-
-    static IPAddress FromUInt(uint v) => new([(byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v]);
 }

@@ -1,8 +1,19 @@
 # Home Control
 
-Control a Tuya (Smart Life) Wi-Fi light and Gree air conditioners from Windows, over your home network.
+Control Wi-Fi lights and air conditioners from Windows, over your home network.
 
-**Home Control 2.10** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
+| Brand | Devices | Needs | Tried with real ones |
+| --- | --- | --- | --- |
+| **Tuya** (Smart Life) | lights with protocol 3.5 | a local key, which the app helps you get | yes |
+| **Gree** (Gree+, EWPE Smart) | air conditioners | nothing | yes |
+| **WiZ** (Philips and others) | lights and plugs | nothing | **not yet** |
+| **WLED** | LED strips and lamps | nothing | **not yet** |
+
+WiZ and WLED support is new, and was built from their published protocols without the real devices at hand. If you have
+one, please [tell us how it goes](../../issues/new/choose). Yours isn't here? [Adding a brand](docs/adding-a-brand.md)
+takes one or two files and no UI work.
+
+**Home Control 2.11** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
 same UI framework Windows 11's own apps use. It talks to the devices directly: the light's encrypted local protocol
 (Tuya 3.5), the Tuya Cloud API (optional), the Gree air conditioner protocol and music analysis are all in C#.
 Nothing else needs to be installed, and no server or account is needed for the air conditioners.
@@ -69,7 +80,8 @@ only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**
     Neutral, Daylight, Cool), or 12 colour swatches and a **Custom** rainbow swatch that opens a colour picker.
   - **Scenes:** illustrated cards (Bright, Reading, Relax, Night, Movie, Party), each a small room lit the way the
     scene lights it. The one the light currently matches is outlined.
-  - **More options:** anything else the light can do, such as effects.
+  - **More options:** anything else the light can do, such as WiZ's own scenes and WLED's effects. Changing the
+    brightness leaves them running.
 
   Changes made elsewhere, such as in the Smart Life phone app, show up straight away: the light reports them.
 - **Music sync:** the light reacts to whatever the PC plays. **Start** (a violet button) / **Stop** is beside the title.
@@ -207,7 +219,7 @@ running copy to quit first (`HomeControl.exe --quit`), so music sync stops and t
 - `native/`: the app.
   - `Core/`: settings, protocols and the device engine, with no UI code. `Devices/` holds the engine: each brand is a
     driver that finds, pairs, reads and changes its devices, and describes them as a list of features. Tuya:
-    `TuyaLight.cs`, `TuyaLink.cs`, `TuyaProtocol.cs`, `TuyaCloud.cs`. Gree: `Gree.cs`. `Demo.cs`: the simulated devices
+    `TuyaLight.cs`, `TuyaLink.cs`, `TuyaProtocol.cs`, `TuyaCloud.cs`. Gree: `Gree.cs`. WiZ: `Wiz.cs`. `Demo.cs`: the simulated devices
     for `--demo`.
   - `Music/`: WASAPI audio capture (NAudio), FFT analysis and beat detection, and the streaming engine.
   - `Pages/`: the Light, Music sync, Air conditioners and Settings pages (XAML). `AirflowIcons.cs` holds the
@@ -232,6 +244,12 @@ pick, and asks what to call it.
 
 **Gree air conditioners** need nothing else.
 
+**WiZ** lights and plugs need nothing either, as long as **Allow local communication** is on in the WiZ app's settings
+(it is by default).
+
+**WLED** lights need nothing. If a search doesn't find yours, click **Enter its details yourself** and give the address
+of its WLED page.
+
 **Tuya lights** need a *local key*, which only Tuya can give out. The guide gets it for you with a free Tuya developer
 account, or you can paste it if you have it. To set up the account, once:
 
@@ -246,6 +264,8 @@ Life app, it gets a new ID and key: choose **Reconnect** in its row in Settings,
 recognises it.
 
 ## Tested with
+
+WiZ and WLED have only been tested against simulated devices so far. With real ones:
 
 - A Tuya "Smart Light RGBCW" bulb (protocol 3.5).
 - Gree air conditioners with Wi-Fi module firmware V3.4.M (AES-GCM).
