@@ -22,30 +22,37 @@ You don't need any devices to work on the app:
 - `probe\` is a console program for trying protocol code against a real device (`Probe.exe gree` finds, pairs and
   reads Gree air conditioners).
 
-Every push and pull request is built on GitHub (see `.github/workflows/build.yml`); the run's page has the zip.
+`dotnet test tests` runs the tests. They need no devices or network.
+
+Every push and pull request is built and tested on GitHub (see `.github/workflows/build.yml`); the run's page has the zip.
 
 ## How the code is laid out
 
-- `native/Core/`: device protocols and settings, with no UI code. Tuya: `TuyaProtocol.cs`, `TuyaLink.cs`,
-  `TuyaCloud.cs`, `LightController.cs`. Gree: `Gree.cs`, `AcState.cs`. Simulated devices: `Demo.cs`.
-- `native/LightSession.cs` and `native/AcHub.cs`: what the pages show, kept in step with the devices.
+- `native/Core/`: settings, protocols and the device engine, with no UI code.
+  - `Devices/` is the engine: `IDeviceDriver.cs` (what a driver is), `Feature.cs` (what a device can do),
+    `DeviceSession.cs` (one device's live state) and `DeviceHub.cs` (all of them). The drivers are there too.
+  - Protocols. Tuya: `TuyaLight.cs`, `TuyaLink.cs`, `TuyaProtocol.cs`, `TuyaCloud.cs`. Gree: `Gree.cs`.
+- `native/LightSession.cs` and `native/AcHub.cs`: the engine's light and air conditioners, as today's pages use them.
 - `native/Pages/`, `native/Shell/` (tray, quick panel, startup), `native/Controls/`, `native/Art/` (drawings).
 - `native/Music/`: audio capture, analysis and the music sync engine.
 
 ## Adding support for a device
 
-There isn't a general driver interface yet; it's the next big step, and ideas are welcome in an issue. Today:
+Each brand has a **driver**, and the app never needs to know which one it's talking to:
 
-- **An air conditioner** that isn't Gree: implement `IAcClient` (read the state, apply changes) in `native/Core/`,
-  and map the unit's settings to the keys `AcState` uses. `AcUnit` and the Climate page then work with it.
-- **A light** that isn't Tuya: `LightController` would need to pick a protocol by device type. Please open an issue
-  first so we can agree on the shape.
-- **Anything else** (plugs, fans, sensors): open an issue with the device's details first.
+1. Write an `IDeviceDriver`: how to find the brand's devices, how to pair with one, and what to save for it.
+2. Write its `IDeviceLink`: what the device can do (a list of `Feature`s), how to read it and how to change it. Use
+   the keys in `Keys` wherever one fits, so the app knows what they mean.
+3. Add the driver to `Drivers.All`.
+
+`GreeDriver.cs` is the shortest example to start from. Lights and air conditioners that use the standard keys show up
+on today's pages. Those pages are still made for one light and for Gree's options, and other kinds of device have no
+page yet: screens that build themselves from any device's features are the next step.
 
 Whatever the device:
 
 1. Add a `probe` command that finds the device and reads it, so others with the same device can test without the app.
-2. Add it to `Demo.cs` if the UI shows it differently, so it can be screenshotted.
+2. Add tests for anything that translates values, as `tests/MapTests.cs` does. They run without the device.
 3. Say in the pull request exactly which models and firmware you tested.
 
 ### Safety rules for device code
