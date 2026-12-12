@@ -12,7 +12,8 @@ public partial class App : Application
     public static App? Instance { get; private set; }
 
     public AppConfig Config { get; }
-    public LightController Controller { get; }
+    /// <summary>The device engine: every saved device, whatever its brand.</summary>
+    public DeviceHub Devices { get; private set; } = null!;
     public MusicEngine Music { get; }
     public LightSession Session { get; private set; } = null!;
     public AcHub Acs { get; private set; } = null!;
@@ -32,8 +33,7 @@ public partial class App : Application
         Config = AppInfo.Demo ? Demo.Config() : AppConfig.Load();
         if (Config.LoadError != null) Log($"Couldn't read the settings file {AppInfo.ConfigPath}: {Config.LoadError}");
         else if (!Config.LoadedFromFile && !Config.IsDemo) Log($"No settings file at {AppInfo.ConfigPath}: starting from the defaults.");
-        Controller = new LightController(Config);
-        Music = new MusicEngine(Controller);
+        Music = new MusicEngine(() => Session?.Device?.Link as ILiveColour);
         ApplyMusicPrefs();
         UnhandledException += (_, e) =>
         {
@@ -60,8 +60,9 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs e)
     {
         UI = DispatcherQueue.GetForCurrentThread();
-        Session = new LightSession(Controller, Music, UI);
-        Acs = new AcHub(Config, UI);
+        Devices = new DeviceHub(Config, Drivers.All(Config), a => UI.TryEnqueue(() => a()), Log);
+        Session = new LightSession(Devices, Config, Music, UI);
+        Acs = new AcHub(Devices);
         Window = new MainWindow();
 
         string? selfTest = ArgValue("--self-test"), shots = ArgValue("--screenshots");
@@ -72,8 +73,7 @@ public partial class App : Application
                 if (t.Exception != null) Log("Screenshots failed: " + t.Exception);
                 UI.TryEnqueue(Exit);
             });
-            Session.Start();
-            Acs.Start();
+            Devices.Start();
             return;
         }
 
@@ -85,8 +85,7 @@ public partial class App : Application
         {
             Log("Tray icon failed: " + ex);
         }
-        Session.Start();
-        Acs.Start();
+        Devices.Start();
         if (!args.Contains("--minimized") || !TrayAvailable) Window.ShowAndFocus();
         if (selfTest != null) _ = RunSelfTestAsync(selfTest);
     }
@@ -132,9 +131,8 @@ public partial class App : Application
         if (quitting) return;
         quitting = true;
         Session.Shutdown(); // stops music sync and restores the light
-        Acs.Stop();
         tray?.Dispose();
-        Controller.Dispose();
+        Devices.Dispose();
         Exit();
     }
 
@@ -148,7 +146,7 @@ public partial class App : Application
         report["tray_available"] = TrayAvailable;
         report["window_visible"] = Window.AppWindow.IsVisible;
         for (int i = 0; i < 80 && Acs.Units.Any(u => u.StatusKind == "busy"); i++) await Task.Delay(100);
-        report["acs"] = Acs.Units.Select(u => $"{u.Config.DisplayName} ({u.Config.Ip}): {u.StatusKind}, " +
+        report["acs"] = Acs.Units.Select(u => $"{u.DisplayName} ({u.Device.Record.Address}): {u.StatusKind}, " +
                                               $"{u.Shown?.Describe()}, room {u.Shown?.RoomTemp} °C").ToList();
         try
         {

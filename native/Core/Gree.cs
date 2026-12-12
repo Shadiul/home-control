@@ -128,8 +128,19 @@ public static class GreeProtocol
 /// <summary>An air conditioner that answered a scan.</summary>
 public sealed record GreeFound(string Ip, string Mac, string Name, string Firmware);
 
+/// <summary>What's needed to talk to one paired unit.</summary>
+public sealed class AcConfig
+{
+    public string Name { get; set; } = "";
+    public string Ip { get; set; } = "";
+    public string Mac { get; set; } = "";
+    public string Key { get; set; } = "";
+    public bool Gcm { get; set; }
+    public string DisplayName => string.IsNullOrWhiteSpace(Name) ? "the air conditioner" : Name;
+}
+
 /// <summary>Talks to one paired air conditioner. Thread-safe for one caller at a time.</summary>
-public sealed class GreeClient(AcConfig ac) : IAcClient
+public sealed class GreeClient(AcConfig ac)
 {
     /// <summary>The unit's key changed (it was re-paired): save the config.</summary>
     public event Action? KeyChanged;
@@ -201,7 +212,7 @@ public sealed class GreeClient(AcConfig ac) : IAcClient
     }
 
     LedException NoReply() =>
-        new($"No reply from {ac.DisplayName} at {ac.Ip}. Check it has power and Wi-Fi, then try Settings > Find air conditioners.");
+        new($"No reply from {ac.DisplayName} at {ac.Ip}. Check it has power and Wi-Fi, then try Settings > Find devices.");
 
     async Task RebindAsync(int rounds = 2)
     {
@@ -281,46 +292,6 @@ public static class Gree
         cts.CancelAfter(300);
         await receive;
         lock (found) return found.Values.OrderBy(f => ToUInt(IPAddress.Parse(f.Ip))).ToList();
-    }
-
-    public sealed record DiscoverResult(List<AcConfig> Acs, int Added, int Moved, List<string> Failed);
-
-    /// <summary>
-    /// Scans and pairs with any new units. Returns the updated list: known units keep their names,
-    /// and get their new address if the router moved them.
-    /// </summary>
-    public static async Task<DiscoverResult> DiscoverAsync(IReadOnlyList<AcConfig> known)
-    {
-        var found = await ScanAsync(known.Select(k => k.Ip));
-        var list = known.Select(k => k.Clone()).ToList();
-        int added = 0, moved = 0;
-        var failed = new List<string>();
-        foreach (var f in found)
-        {
-            var ac = list.FirstOrDefault(a => a.Mac == f.Mac);
-            try
-            {
-                if (ac != null)
-                {
-                    if (ac.Ip != f.Ip)
-                    {
-                        ac.Ip = f.Ip;
-                        moved++;
-                    }
-                    if (ac.Key.Length != 16) (ac.Key, ac.Gcm) = await BindAsync(f.Ip, f.Mac);
-                    continue;
-                }
-                var (key, gcm) = await BindAsync(f.Ip, f.Mac);
-                string name = string.IsNullOrWhiteSpace(f.Name) ? $"Air conditioner {list.Count + 1}" : f.Name;
-                list.Add(new AcConfig { Name = name, Ip = f.Ip, Mac = f.Mac, Key = key, Gcm = gcm });
-                added++;
-            }
-            catch (LedException)
-            {
-                failed.Add(f.Ip);
-            }
-        }
-        return new DiscoverResult(list, added, moved, failed);
     }
 
     /// <summary>Pairs with a unit and returns its own key. Newer modules only pair with GCM, older with ECB.</summary>

@@ -10,7 +10,8 @@ namespace HomeControl.Music;
 /// </summary>
 public sealed class MusicEngine
 {
-    readonly LightController controller;
+    readonly Func<ILiveColour?> light;
+    ILiveColour? live;
     Thread? thread;
     volatile bool stopRequested;
 
@@ -27,7 +28,8 @@ public sealed class MusicEngine
     /// <summary>True once colours have actually been sent (so stopping should restore the light).</summary>
     public bool Streamed { get; private set; }
 
-    public MusicEngine(LightController controller) => this.controller = controller;
+    /// <param name="light">The light to stream to, asked for at each start. null when there's none.</param>
+    public MusicEngine(Func<ILiveColour?> light) => this.light = light;
 
     public bool Running => thread is { IsAlive: true };
 
@@ -60,11 +62,12 @@ public sealed class MusicEngine
         try
         {
             Say("busy", "Connecting to the light…");
-            controller.MusicBeginAsync().GetAwaiter().GetResult();
+            live = light() ?? throw new LedException("Music sync needs a light that can follow it. Add one in Settings.");
+            live.LiveBeginAsync().GetAwaiter().GetResult();
         }
         catch (Exception e)
         {
-            Say("error", LightController.Friendly(e));
+            Say("error", LedException.Friendly(e));
             Say("stopped", "Stopped");
             return;
         }
@@ -89,7 +92,7 @@ public sealed class MusicEngine
                 }
                 catch (Exception e)
                 {
-                    Say("error", "Can't listen to that audio source: " + LightController.Friendly(e));
+                    Say("error", "Can't listen to that audio source: " + LedException.Friendly(e));
                     for (int i = 0; i < 20 && !stopRequested; i++) Thread.Sleep(100);
                     continue;
                 }
@@ -116,14 +119,14 @@ public sealed class MusicEngine
                         {
                             try
                             {
-                                controller.MusicBeginAsync().GetAwaiter().GetResult();
+                                live.LiveBeginAsync().GetAwaiter().GetResult();
                                 linkOk = true;
                                 Say("ok", "Listening to " + cap.Name);
                             }
                             catch (Exception e)
                             {
                                 reconnectAt = now + 3;
-                                Say("error", "Lost the light, retrying… (" + LightController.Friendly(e) + ")");
+                                Say("error", "Lost the light, retrying… (" + LedException.Friendly(e) + ")");
                             }
                         }
                         // Steady schedule: blocks arrive in bursts, so advance a deadline rather
@@ -137,7 +140,7 @@ public sealed class MusicEngine
                             {
                                 try
                                 {
-                                    controller.MusicSend(h, s, v);
+                                    live.LiveSend(h, s, v);
                                     Streamed = true;
                                     lastColour = colour;
                                     lastSend = now;
@@ -162,7 +165,7 @@ public sealed class MusicEngine
         }
         catch (Exception e)
         {
-            Say("error", "Music sync stopped: " + LightController.Friendly(e));
+            Say("error", "Music sync stopped: " + LedException.Friendly(e));
         }
         finally
         {

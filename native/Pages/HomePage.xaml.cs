@@ -150,13 +150,13 @@ public sealed partial class HomePage : Page
             HeroChips.Children.Add(HeroChip(rooms.Min() == rooms.Max() ? $"Inside {rooms.Min()} °C" : $"Inside {rooms.Min()}–{rooms.Max()} °C", Paint.Hex(0x9BD3FF)));
         HeroChips.Children.Add(HeroChip(lightOn ? $"Light on · {(st!.IsColour ? st.V : st.Brightness)}%" : "Light off",
                                         lightOn ? colour : Paint.Hex(0xFFFFFF, 0x80)));
-        int total = 1 + Host.Acs.Units.Count;
-        int connected = (Session.StatusKind == "ok" ? 1 : 0) + Host.Acs.Units.Count(u => u.StatusKind == "ok");
-        bool waiting = Session.StatusKind == "busy" || Host.Acs.Units.Any(u => u.StatusKind == "busy");
+        var devices = Host.Devices.Sessions;
+        int total = devices.Count, connected = devices.Count(d => d.StatusKind == "ok");
+        bool waiting = devices.Any(d => d.StatusKind == "busy");
         HeroChips.Children.Add(HeroChip(
-            connected == total ? (total == 1 ? "1 device connected" : $"{total} devices connected")
+            total == 0 ? "No devices yet" : connected == total ? (total == 1 ? "1 device connected" : $"{total} devices connected")
             : waiting ? "Connecting…" : $"{connected} of {total} devices connected",
-            connected == total ? Paint.Hex(0x6CCB5F) : waiting ? Paint.Hex(0xFFFFFF, 0x99) : Paint.Hex(0xFFC83D)));
+            total > 0 && connected == total ? Paint.Hex(0x6CCB5F) : waiting ? Paint.Hex(0xFFFFFF, 0x99) : Paint.Hex(0xFFC83D)));
     }
 
     static Border HeroChip(string text, Color dot) => new()
@@ -442,8 +442,7 @@ public sealed partial class HomePage : Page
     void UpdateLight()
     {
         var st = Session.Shown;
-        string name = Host.Config.Device.Name;
-        lightCard.Title = string.IsNullOrWhiteSpace(name) ? "Light" : name;
+        lightCard.Title = Session.Name;
         bool known = st != null, on = st?.On == true, music = Session.MusicRunning;
         int level = st == null ? 0 : st.IsColour ? st.V : st.Brightness;
         var colour = LightColour(st);
@@ -536,7 +535,7 @@ public sealed partial class HomePage : Page
         {
             var st = p.Unit.Shown;
             bool known = st != null, on = st?.On == true, heat = st?.Mode == AcState.Heat, usesTemp = st?.UsesSetTemp ?? true;
-            p.Card.Title = p.Unit.Config.DisplayName;
+            p.Card.Title = p.Unit.DisplayName;
             string doing = st == null ? "" : !on ? "off" : st.Mode switch
             {
                 AcState.Cool => "cooling", AcState.Heat => "heating", AcState.Dry => "drying", AcState.Fan => "fan only", _ => "auto",
@@ -547,7 +546,7 @@ public sealed partial class HomePage : Page
             p.Card.IsOn = on;
             p.Card.PowerEnabled = known;
             p.Art.Show(on, st?.SetTemp, heat);
-            AutomationProperties.SetName(p.Art, $"{p.Unit.Config.DisplayName}{(on ? ", running" : ", off")}");
+            AutomationProperties.SetName(p.Art, $"{p.Unit.DisplayName}{(on ? ", running" : ", off")}");
 
             if (!p.Dial.IsDragging && st != null) p.Dial.Value = st.SetTemp;
             p.Dial.IsEnabled = known && usesTemp;

@@ -4,15 +4,16 @@ using System.Text.Json.Nodes;
 namespace HomeControl.Core;
 
 /// <summary>
-/// Talks to the light over the home network (persistent encrypted link) or Tuya Cloud,
+/// The link to a Tuya light. Talks to it over the home network (persistent encrypted link) or Tuya Cloud,
 /// following the "connection" setting. In automatic mode the home network is tried first;
 /// if it fails, the cloud is used and the home network is retried after a minute.
 /// </summary>
-public sealed class LightController : IDisposable
+public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
 {
     const int LocalRetryMs = 60_000;
 
     public AppConfig Config { get; }
+    public TuyaDetails Device { get; }
 
     readonly SemaphoreSlim gate = new(1, 1);
     readonly object dpsLock = new();
@@ -22,28 +23,46 @@ public sealed class LightController : IDisposable
     TuyaCloud? cloud;
     long localDownUntil;
     string? lastLocalError;
+    DeviceState? last;
 
     /// <summary>Live state reported by the light itself (raised on a background thread).</summary>
-    public event Action<LightState>? Reported;
+    public event Action<DeviceState>? Reported;
+    public event Action? SettingsChanged;
 
-    /// <summary>Demo mode's simulated light, used instead of the network.</summary>
-    readonly DemoLight? demo;
-
-    public LightController(AppConfig config)
+    public TuyaLight(AppConfig config, DeviceRecord record)
     {
         Config = config;
-        if (config.IsDemo) demo = new DemoLight();
+        Device = new TuyaDetails(record);
     }
 
+    public static readonly IReadOnlyList<Feature> AllFeatures =
+    [
+        new ToggleFeature(Keys.Power, "Power"),
+        new ChoiceFeature(Keys.LightMode, "Light", [new("white", "White"), new("colour", "Colour")]),
+        new RangeFeature(Keys.Brightness, "Brightness", 1, 100, Unit: "%"),
+        new RangeFeature(Keys.WhiteTemp, "Warmth", 0, 100),
+        new ColourFeature(Keys.Colour, "Colour"),
+    ];
+
+    /// <summary>Everything until the first read, then only what this light reports (some have no colour or warmth).</summary>
+    public IReadOnlyList<Feature> Features => last is { } st
+        ? AllFeatures.Where(f => st.Has(f.Key) && (f.Key != Keys.LightMode || st.Has(Keys.Colour))).ToList()
+        : AllFeatures;
+
+    public TimeSpan PollEvery => TimeSpan.FromSeconds(30); // it also pushes its changes, so polling is a backup
+    public bool ReadBack => false;
+
+    public string? Missing => IsConfigured ? null : "Not set up yet. Open Settings to connect your light.";
+
     /// <summary>Whether the chosen connection has the details it needs.</summary>
-    public bool IsConfigured => Config.Connection switch
+    bool IsConfigured => Config.Connection switch
     {
         "local" => HasLocal,
         "cloud" => HasCloud,
         _ => HasLocal || HasCloud,
     };
 
-    bool HasLocal => !string.IsNullOrWhiteSpace(Config.Device.Key);
+    bool HasLocal => !string.IsNullOrWhiteSpace(Device.Key);
     bool HasCloud => Config.Cloud.ApiKey.Length > 0 && Config.Cloud.ApiSecret.Length > 0;
 
     /// <summary>Forget connections after settings change.</summary>
@@ -55,6 +74,7 @@ public sealed class LightController : IDisposable
         cloudCodes = new();
         localDownUntil = 0;
         lastLocalError = null;
+        last = null;
         lock (dpsLock) dps.Clear();
     }
 
@@ -63,7 +83,7 @@ public sealed class LightController : IDisposable
     async Task<TuyaLink> LinkAsync(CancellationToken ct)
     {
         if (link is { IsOpen: true } open) return open;
-        var d = Config.Device;
+        var d = Device;
         if (string.IsNullOrWhiteSpace(d.Key))
             throw new LedException("No local key yet. Get it in Settings, under Connection.");
         var l = new TuyaLink(d.Id, d.Ip, d.Key);
@@ -83,7 +103,7 @@ public sealed class LightController : IDisposable
             if (!dps.ContainsKey("20")) return;
             st = LightState.FromLocal(dps) with { Via = "local" };
         }
-        Reported?.Invoke(st);
+        Reported?.Invoke(Remember(st));
     }
 
     TuyaCloud Cloud() => cloud ??= new TuyaCloud(Config.Cloud);
@@ -134,7 +154,7 @@ public sealed class LightController : IDisposable
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                string label = route == "local" ? "Home network: " : "Tuya Cloud: ", message = Friendly(e);
+                string label = route == "local" ? "Home network: " : "Tuya Cloud: ", message = LedException.Friendly(e);
                 if (!message.StartsWith(label)) message = label + message;
                 errors.Add(message);
                 if (route == "local")
@@ -154,22 +174,12 @@ public sealed class LightController : IDisposable
         throw new LedException(string.Join("\n", errors));
     }
 
-    public static string Friendly(Exception e) => e switch
-    {
-        LedException => e.Message,
-        System.Security.Cryptography.CryptographicException => "The light's reply couldn't be decrypted (wrong local key?).",
-        _ => e.Message,
-    };
-
     // ------------------------------------------------------------ actions
 
-    public async Task<LightState> GetStateAsync(CancellationToken ct = default)
+    DeviceState Remember(LightState st) => last = LightMap.ToDevice(st);
+
+    public async Task<DeviceState> ReadAsync(CancellationToken ct = default)
     {
-        if (demo != null)
-        {
-            await Task.Delay(100, ct);
-            return demo.State() with { Via = "local" };
-        }
         await gate.WaitAsync(ct);
         try
         {
@@ -186,10 +196,10 @@ public sealed class LightController : IDisposable
                 },
                 async c =>
                 {
-                    cloudCodes = await c.StatusAsync(Config.Device.Id, ct);
+                    cloudCodes = await c.StatusAsync(Device.Id, ct);
                     return LightState.FromCloud(cloudCodes);
                 }, ct);
-            return st with { Via = via };
+            return Remember(st with { Via = via });
         }
         finally
         {
@@ -197,15 +207,18 @@ public sealed class LightController : IDisposable
         }
     }
 
-    /// <summary>Runs a command; returns which route was used ("local" or "cloud").</summary>
-    public async Task<string> ExecuteAsync(LightCommand cmd, CancellationToken ct = default)
+    public async Task<Applied> ApplyAsync(IReadOnlyDictionary<string, object> changes, CancellationToken ct = default)
     {
-        if (demo != null)
-        {
-            await Task.Delay(100, ct);
-            demo.Apply(LightState.ToLocalDps(cmd));
-            return "local";
-        }
+        var cmd = LightMap.ToCommand(changes, last);
+        string via = await ExecuteAsync(cmd, ct);
+        var sent = LightMap.ToChanges(cmd);
+        if (last != null) last = last.With(sent, via);
+        return new Applied(sent, via);
+    }
+
+    /// <summary>Runs a command; returns which route was used ("local" or "cloud").</summary>
+    async Task<string> ExecuteAsync(LightCommand cmd, CancellationToken ct)
+    {
         await gate.WaitAsync(ct);
         try
         {
@@ -219,8 +232,8 @@ public sealed class LightController : IDisposable
                 },
                 async c =>
                 {
-                    if (cloudCodes.Count == 0) cloudCodes = await c.StatusAsync(Config.Device.Id, ct);
-                    await c.SendAsync(Config.Device.Id, LightState.ToCloudCommands(cmd, cloudCodes), ct);
+                    if (cloudCodes.Count == 0) cloudCodes = await c.StatusAsync(Device.Id, ct);
+                    await c.SendAsync(Device.Id, LightState.ToCloudCommands(cmd, cloudCodes), ct);
                     return true;
                 }, ct);
             return via;
@@ -234,14 +247,9 @@ public sealed class LightController : IDisposable
     // ------------------------------------------------------------ music streaming
 
     /// <summary>Opens (or reuses) the home-network link and switches the light to music mode.</summary>
-    public async Task MusicBeginAsync(CancellationToken ct = default)
+    public async Task LiveBeginAsync(CancellationToken ct = default)
     {
-        if (demo != null)
-        {
-            demo.Apply(new Dictionary<string, object> { ["20"] = true, ["21"] = "music" });
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(Config.Device.Key))
+        if (!HasLocal)
             throw new LedException("Music sync needs the light's local key (see Settings).");
         await gate.WaitAsync(ct);
         try
@@ -257,9 +265,8 @@ public sealed class LightController : IDisposable
     }
 
     /// <summary>Fire-and-forget music colour (h 0-360, s and v 0-1). Throws if the link dropped.</summary>
-    public void MusicSend(double h, double s, double v)
+    public void LiveSend(double h, double s, double v)
     {
-        if (demo != null) return; // the app's own glow shows the colours
         var l = link;
         if (l is not { IsOpen: true }) throw new LedException("Lost the connection to the light.");
         // DP 28: transition (0 = jump) + hhhhssssvvvv + white brightness/temp (unused) as 0000 0000.
@@ -271,30 +278,21 @@ public sealed class LightController : IDisposable
 
     public async Task<string> FetchKeyFromCloudAsync(CancellationToken ct = default)
     {
-        if (demo != null) throw new LedException("This is the demo: there's no Tuya Cloud account to ask.");
-        var info = await new TuyaCloud(Config.Cloud).DeviceInfoAsync(Config.Device.Id, ct);
+        var info = await new TuyaCloud(Config.Cloud).DeviceInfoAsync(Device.Id, ct);
         if (string.IsNullOrEmpty(info.LocalKey))
             throw new LedException("Tuya Cloud didn't return a local key for this light.");
-        Config.Device.Key = info.LocalKey;
-        if (!string.IsNullOrEmpty(info.Name)) Config.Device.Name = info.Name;
-        Config.Save();
+        Device.Key = info.LocalKey;
+        if (!string.IsNullOrEmpty(info.Name)) Device.Name = info.Name;
+        SettingsChanged?.Invoke();
         Reset();
         return info.Name;
     }
 
-    public sealed record CheckStep(string Title, bool? Ok, string Detail);
-
     /// <summary>Connection check: discovery broadcast, TCP reachability, home network and cloud routes.</summary>
-    public async Task<List<CheckStep>> DiagnoseAsync(CancellationToken ct = default)
+    public async Task<List<CheckStep>> CheckAsync(CancellationToken ct = default)
     {
-        var d = Config.Device;
+        var d = Device;
         var steps = new List<CheckStep>();
-        if (demo != null)
-        {
-            await Task.Delay(400, ct);
-            steps.Add(new("Demo", true, "The light is simulated, so nothing is sent over the network."));
-            return steps;
-        }
 
         var found = await Discovery.FindAsync(d.Id, 7000, ct);
         if (found != null && found.Ip != d.Ip)
@@ -302,7 +300,7 @@ public sealed class LightController : IDisposable
             string old = d.Ip;
             d.Ip = found.Ip;
             if (!string.IsNullOrEmpty(found.Version)) d.Version = found.Version;
-            Config.Save();
+            SettingsChanged?.Invoke();
             Reset();
             steps.Add(new("Found the light on your network", true, $"Its address changed from {old} to {found.Ip}; updated."));
         }
@@ -335,7 +333,7 @@ public sealed class LightController : IDisposable
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 Interlocked.Exchange(ref link, null)?.Dispose();
-                steps.Add(new("Home network control", false, Friendly(e)));
+                steps.Add(new("Home network control", false, LedException.Friendly(e)));
             }
         }
         else if (d.Key.Length == 0)
@@ -353,7 +351,7 @@ public sealed class LightController : IDisposable
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                steps.Add(new("Tuya Cloud control", false, Friendly(e)));
+                steps.Add(new("Tuya Cloud control", false, LedException.Friendly(e)));
             }
         }
         else

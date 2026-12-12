@@ -228,7 +228,7 @@ public sealed partial class QuickPanel : Window
     /// <summary>A short tab name for a unit: its name, or "AC 1", "AC 2" when it has none.</summary>
     static string ShortName(AcUnit u)
     {
-        if (!string.IsNullOrWhiteSpace(u.Config.Name)) return u.Config.Name.Trim();
+        if (!string.IsNullOrWhiteSpace(u.Name)) return u.Name.Trim();
         return "AC " + (App.Instance!.Acs.Units.IndexOf(u) + 1);
     }
 
@@ -253,7 +253,7 @@ public sealed partial class QuickPanel : Window
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = face,
         };
         AutomationProperties.SetName(button, name);
-        ToolTipService.SetToolTip(button, unit?.Config.DisplayName ?? (music ? "Music sync" : "Light"));
+        ToolTipService.SetToolTip(button, unit?.DisplayName ?? (music ? "Music sync" : "Light"));
         var tab = new Tab { Button = button, Face = face, Dot = dot, Bar = bar, Name = label, Icon = strokes, Unit = unit, IsMusic = music };
         button.Click += (_, _) =>
         {
@@ -396,7 +396,7 @@ public sealed partial class QuickPanel : Window
         var st = Session.Shown;
         bool on = st?.On == true;
         var c = LightColour(st);
-        string name = string.IsNullOrWhiteSpace(Host.Config.Device.Name) ? "Light" : Host.Config.Device.Name;
+        string name = Session.Name;
         string status = Session.StatusKind != "ok" || st == null ? Session.StatusText
             : Session.MusicRunning ? "Following the music" : st.Describe();
         if (on)
@@ -420,7 +420,7 @@ public sealed partial class QuickPanel : Window
         var fan = new FillSlider("Fan", FanIcon) { Minimum = 1, Maximum = 5, LargeChange = 1 };
         fan.ValueChanged += v =>
         {
-            lastFan[unit.Config.Mac] = (int)v;
+            lastFan[unit.Id] = (int)v;
             unit.Set(("WdSpd", (int)v));
         };
         var auto = new ChipTile("Auto", null, Ice, height: 48, labelSize: 13) { Width = 64 };
@@ -438,8 +438,8 @@ public sealed partial class QuickPanel : Window
             var st = unit.Shown;
             int speed = st?.FanSpeed ?? 3;
             bool isAuto = speed == 0;
-            if (!isAuto) lastFan[unit.Config.Mac] = speed;
-            int shown = isAuto ? lastFan.GetValueOrDefault(unit.Config.Mac, 3) : speed;
+            if (!isAuto) lastFan[unit.Id] = speed;
+            int shown = isAuto ? lastFan.GetValueOrDefault(unit.Id, 3) : speed;
             if (!fan.IsDragging) fan.Value = shown;
             fan.Text = st == null ? "" : isAuto ? "Auto" : AcState.FanNames[speed];
             fan.SetColours(p, null, FillSlider.FillOf(isAuto ? Grey : Ice), p.Text);
@@ -508,12 +508,12 @@ public sealed partial class QuickPanel : Window
         };
         string status = unit.StatusKind != "ok" || st == null ? unit.StatusText
             : st.RoomTemp is { } room ? $"Room {room} °C · {doing}" : char.ToUpper(doing[0]) + doing[1..];
-        string label = $"Turn {unit.Config.DisplayName} {(on ? "off" : "on")}";
-        if (on && heat) SetStage(Paint.Hex(0xC4702E), Paint.Hex(0xF5A35B), null, unit.Config.DisplayName, status, true, label, true, p);
-        else if (on) SetStage(Paint.Hex(0x2C6CB8), Paint.Hex(0x5BB4F5), null, unit.Config.DisplayName, status, true, label, true, p);
-        else SetStage(Paint.Hex(0x4A4F57), Paint.Hex(0x2B2E33), null, unit.Config.DisplayName, status, false, label, st != null, p);
+        string label = $"Turn {unit.DisplayName} {(on ? "off" : "on")}";
+        if (on && heat) SetStage(Paint.Hex(0xC4702E), Paint.Hex(0xF5A35B), null, unit.DisplayName, status, true, label, true, p);
+        else if (on) SetStage(Paint.Hex(0x2C6CB8), Paint.Hex(0x5BB4F5), null, unit.DisplayName, status, true, label, true, p);
+        else SetStage(Paint.Hex(0x4A4F57), Paint.Hex(0x2B2E33), null, unit.DisplayName, status, false, label, st != null, p);
         acArt.Show(on, st?.SetTemp, heat);
-        AutomationProperties.SetName(ArtHost, $"{unit.Config.DisplayName}{(on ? ", running" : ", off")}");
+        AutomationProperties.SetName(ArtHost, $"{unit.DisplayName}{(on ? ", running" : ", off")}");
         SetWash(modeCol, on);
 
         TempRow.Background = Palette.B(p.Tile);
@@ -531,10 +531,10 @@ public sealed partial class QuickPanel : Window
     void ToggleFanAuto(AcUnit unit)
     {
         if (unit.Shown is not { } st) return;
-        if (st.FanSpeed == 0) unit.Set(("WdSpd", lastFan.GetValueOrDefault(unit.Config.Mac, 3)));
+        if (st.FanSpeed == 0) unit.Set(("WdSpd", lastFan.GetValueOrDefault(unit.Id, 3)));
         else
         {
-            lastFan[unit.Config.Mac] = st.FanSpeed;
+            lastFan[unit.Id] = st.FanSpeed;
             unit.Set(("WdSpd", 0));
         }
     }
@@ -683,11 +683,11 @@ public sealed partial class QuickPanel : Window
             foreach (var update in updaters) update(p);
 
             // Footer
-            int total = 1 + Host.Acs.Units.Count;
-            int connected = (Session.StatusKind == "ok" ? 1 : 0) + Host.Acs.Units.Count(u => u.StatusKind == "ok");
-            bool waiting = Session.StatusKind == "busy" || Host.Acs.Units.Any(u => u.StatusKind == "busy");
-            FooterText.Text = connected == total ? "All devices connected" : waiting ? "Connecting…" : $"{connected} of {total} devices connected";
-            FooterDot.Fill = Palette.B(connected == total ? green : waiting ? p.Text3 : (p.Dark ? Paint.Hex(0xFCE100) : Paint.Hex(0x9D5D00)));
+            var devices = Host.Devices.Sessions;
+            int total = devices.Count, connected = devices.Count(d => d.StatusKind == "ok");
+            bool waiting = devices.Any(d => d.StatusKind == "busy");
+            FooterText.Text = total == 0 ? "No devices yet" : connected == total ? "All devices connected" : waiting ? "Connecting…" : $"{connected} of {total} devices connected";
+            FooterDot.Fill = Palette.B(total > 0 && connected == total ? green : waiting ? p.Text3 : (p.Dark ? Paint.Hex(0xFCE100) : Paint.Hex(0x9D5D00)));
         }
         finally
         {

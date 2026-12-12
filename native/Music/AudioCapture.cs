@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using HomeControl.Core;
 using NAudio.CoreAudioApi;
+using DeviceState = NAudio.CoreAudioApi.DeviceState;
 using NAudio.Wave;
 
 namespace HomeControl.Music;

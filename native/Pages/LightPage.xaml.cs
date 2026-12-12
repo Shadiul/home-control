@@ -317,8 +317,7 @@ public sealed partial class LightPage : Page
         try
         {
             var p = Palette.For(this);
-            var cfg = App.Instance!.Config;
-            string name = string.IsNullOrWhiteSpace(cfg.Device.Name) ? "Light" : cfg.Device.Name;
+            string name = Session.Name;
             string kind = Session.StatusKind;
             var st = Session.Shown;
             StatusDot.Fill = Palette.B(kind switch
@@ -507,8 +506,7 @@ public sealed partial class LightPage : Page
 
     void Retry_Click(object sender, RoutedEventArgs e)
     {
-        App.Instance!.Controller.Reset();
-        _ = Session.RefreshAsync();
+        Session.Reconnect();
     }
 
     void OpenSettings_Click(object sender, RoutedEventArgs e) => App.Instance!.Window.ShowPage("settings");

@@ -5,9 +5,6 @@ using System.Text.Json;
 
 namespace HomeControl.Core;
 
-/// <summary>Errors worth showing to the user as-is.</summary>
-public sealed class LedException(string message) : Exception(message);
-
 public static class TuyaCmd
 {
     public const int SessKeyNegStart = 3, SessKeyNegResp = 4, SessKeyNegFinish = 5,
