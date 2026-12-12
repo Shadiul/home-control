@@ -8,17 +8,26 @@ using System.Text.Json;
 namespace HomeControl.Core;
 
 /// <summary>
-/// Finds the light by listening for the broadcasts Tuya devices send every few seconds
-/// (UDP 6666 plain, 6667 encrypted, 7000 for newer firmware). Used to notice a changed IP.
+/// Finds Tuya devices by listening for the broadcasts they send every few seconds
+/// (UDP 6666 plain, 6667 encrypted, 7000 for newer firmware).
 /// </summary>
 public static class Discovery
 {
     static readonly byte[] UdpKey = MD5.HashData("yGAdlopoPVldABfn"u8);
 
-    public sealed record Found(string Ip, string Version);
+    public sealed record Found(string Id, string Ip, string Version);
 
-    public static async Task<Found?> FindAsync(string deviceId, int timeoutMs = 7000, CancellationToken ct = default)
+    /// <summary>Every device heard until one with this ID is, or until the time is up.</summary>
+    public static Task<List<Found>> FindUntilAsync(string deviceId, int timeoutMs = 7000, CancellationToken ct = default) =>
+        ListenAsync(f => f.Id == deviceId, timeoutMs, ct);
+
+    /// <summary>Every Tuya device heard within the time.</summary>
+    public static Task<List<Found>> FindAllAsync(int timeoutMs = 7000, CancellationToken ct = default) =>
+        ListenAsync(_ => false, timeoutMs, ct);
+
+    static async Task<List<Found>> ListenAsync(Func<Found, bool> enough, int timeoutMs, CancellationToken ct)
     {
+        var all = new Dictionary<string, Found>();
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(timeoutMs);
         var sockets = new List<UdpClient>();
@@ -38,18 +47,12 @@ public static class Discovery
         }
         try
         {
-            var listeners = sockets.Select(u => ListenAsync(u, deviceId, cts.Token)).ToList();
-            while (listeners.Count > 0)
+            await Task.WhenAll(sockets.Select(u => ReceiveAsync(u, f =>
             {
-                var done = await Task.WhenAny(listeners);
-                listeners.Remove(done);
-                if (await done is { } found)
-                {
-                    cts.Cancel();
-                    return found;
-                }
-            }
-            return null;
+                lock (all) all[f.Id] = f;
+                if (enough(f)) cts.Cancel();
+            }, cts.Token)));
+            return [.. all.Values];
         }
         finally
         {
@@ -57,7 +60,7 @@ public static class Discovery
         }
     }
 
-    static async Task<Found?> ListenAsync(UdpClient u, string deviceId, CancellationToken ct)
+    static async Task ReceiveAsync(UdpClient u, Action<Found> heard, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -68,7 +71,7 @@ public static class Discovery
             }
             catch (Exception)
             {
-                return null;
+                return;
             }
             var json = Decode(r.Buffer);
             if (json == null) continue;
@@ -78,18 +81,17 @@ public static class Discovery
                 var root = doc.RootElement;
                 string? id = root.TryGetProperty("gwId", out var g) ? g.GetString()
                            : root.TryGetProperty("devId", out var dv) ? dv.GetString() : null;
-                if (id != deviceId) continue;
+                if (string.IsNullOrEmpty(id)) continue; // the phone app asking, not a device
                 string ip = root.TryGetProperty("ip", out var ipEl) ? ipEl.GetString() ?? r.RemoteEndPoint.Address.ToString()
                                                                      : r.RemoteEndPoint.Address.ToString();
                 string ver = root.TryGetProperty("version", out var v) ? v.ToString() : "";
-                return new Found(ip, ver);
+                heard(new Found(id, ip, ver));
             }
             catch (Exception)
             {
                 // not JSON we understand
             }
         }
-        return null;
     }
 
     static string? Decode(byte[] data)

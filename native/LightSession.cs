@@ -7,10 +7,8 @@ namespace HomeControl;
 public sealed record Scene(string Name, string Glyph, LightCommand Command);
 
 /// <summary>
-/// UI-thread view of the light, shared by the pages and the tray menu.
-///   Confirmed = what the light is known to be; Shown = including changes still being sent.
-/// Rapid changes (dragging a slider) are coalesced: one command in flight, the newest waits.
-/// Also starts/stops music sync and puts the light back afterwards.
+/// The light the pages, quick panel and tray menu control: the engine's session for the first light, as a
+/// <see cref="LightState"/>. Also starts/stops music sync and puts the light back afterwards.
 /// </summary>
 public sealed class LightSession
 {
@@ -24,23 +22,44 @@ public sealed class LightSession
         new("Party", "", LightCommand.Colour(300, 90, 100)),
     ];
 
-    readonly LightController controller;
+    readonly DeviceHub hub;
+    readonly AppConfig config;
     readonly MusicEngine music;
     readonly DispatcherQueue ui;
-    DispatcherQueueTimer? poll;
-    LightCommand? pending;
-    bool pumping;
+    DeviceState? shownFrom;
+    LightState? shown, preview;
     MusicFrame? latestFrame;
     int framePosted;
     LightState? beforeMusic;
     bool restoreAfterMusic;
 
-    public LightState? Confirmed { get; private set; }
-    public LightState? Shown { get; private set; }
+    /// <summary>The light, or null when none is saved yet.</summary>
+    public DeviceSession? Device { get; private set; }
+
+    public string Name => Device?.Record.DisplayName ?? "Light";
+
+    /// <summary>What the light is, including changes still being sent.</summary>
+    public LightState? Shown
+    {
+        get
+        {
+            if (preview != null) return preview;
+            if (!ReferenceEquals(shownFrom, Device?.Shown))
+            {
+                shownFrom = Device?.Shown;
+                shown = shownFrom == null ? null : LightMap.FromDevice(shownFrom);
+            }
+            return shown;
+        }
+    }
+
+    LightState? Confirmed => Device?.Confirmed is { } st ? LightMap.FromDevice(st) : null;
+
     /// <summary>ok | busy | error | setup</summary>
-    public string StatusKind { get; private set; } = "busy";
-    public string StatusText { get; private set; } = "Connecting…";
-    public bool Busy => pumping;
+    public string StatusKind => config.LoadError != null ? "error" : Device?.StatusKind ?? "setup";
+    public string StatusText =>
+        config.LoadError is { } e ? $"Couldn't read the settings file ({e}). Quit Home Control and open it again."
+        : Device?.StatusText ?? "Not set up yet. Open Settings to connect your light.";
 
     public string MusicKind { get; private set; } = "stopped";
     public string MusicText { get; private set; } = "Not running";
@@ -53,12 +72,18 @@ public sealed class LightSession
     /// <summary>Newest music frame (UI thread, at most one queued at a time).</summary>
     public event Action<MusicFrame>? MusicFrame;
 
-    public LightSession(LightController controller, MusicEngine music, DispatcherQueue ui)
+    public LightSession(DeviceHub hub, AppConfig config, MusicEngine music, DispatcherQueue ui)
     {
-        this.controller = controller;
+        this.hub = hub;
+        this.config = config;
         this.music = music;
         this.ui = ui;
-        controller.Reported += st => ui.TryEnqueue(() => OnReported(st));
+        PickDevice();
+        hub.ListChanged += () =>
+        {
+            PickDevice();
+            Changed?.Invoke();
+        };
         music.Status += (kind, text) => ui.TryEnqueue(() => OnMusicStatus(kind, text));
         music.Frame += f =>
         {
@@ -72,106 +97,38 @@ public sealed class LightSession
         };
     }
 
-    public void Start()
+    void PickDevice()
     {
-        poll = ui.CreateTimer();
-        poll.Interval = TimeSpan.FromSeconds(30); // the light also pushes its changes, so polling is a backup
-        poll.Tick += (_, _) => _ = RefreshAsync();
-        poll.Start();
-        _ = RefreshAsync();
+        var first = hub.Of(Kinds.Light).FirstOrDefault();
+        if (ReferenceEquals(first, Device)) return;
+        if (Device != null) Device.Changed -= OnDeviceChanged;
+        Device = first;
+        if (first == null) return;
+        first.Hold = () => MusicRunning;
+        first.Changed += OnDeviceChanged;
     }
 
-    static string ViaText(string via) => via == "cloud" ? "Connected · Tuya Cloud" : "Connected · Home network";
+    void OnDeviceChanged() => Changed?.Invoke();
 
-    void SetStatus(string kind, string text)
-    {
-        StatusKind = kind;
-        StatusText = text;
-    }
+    public Task RefreshAsync() => Device?.RefreshAsync() ?? Task.CompletedTask;
 
-    public async Task RefreshAsync()
-    {
-        if (MusicRunning || pumping || pending != null) return;
-        if (controller.Config.LoadError is { } loadError)
-        {
-            SetStatus("error", $"Couldn't read the settings file ({loadError}). Quit Home Control and open it again.");
-            Changed?.Invoke();
-            return;
-        }
-        if (!controller.IsConfigured)
-        {
-            SetStatus("setup", "Not set up yet. Open Settings to connect your light.");
-            Changed?.Invoke();
-            return;
-        }
-        try
-        {
-            var st = await Task.Run(() => controller.GetStateAsync());
-            if (pumping || pending != null) return; // a newer change is on its way
-            Confirmed = Shown = st;
-            SetStatus("ok", ViaText(st.Via));
-        }
-        catch (Exception e)
-        {
-            SetStatus("error", LightController.Friendly(e));
-        }
-        Changed?.Invoke();
-    }
-
-    void OnReported(LightState st)
-    {
-        if (MusicRunning || pumping || pending != null) return;
-        Confirmed = Shown = st;
-        SetStatus("ok", ViaText("local"));
-        Changed?.Invoke();
-    }
+    /// <summary>Connects again, with the current settings.</summary>
+    public void Reconnect() => Device?.Reconnect();
 
     public void Submit(LightCommand cmd)
     {
         if (MusicRunning) StopMusic(restore: false); // the user is taking over
-        Shown = (Shown ?? Confirmed ?? new LightState()).Apply(cmd);
-        pending = cmd;
-        Changed?.Invoke();
-        if (!pumping) _ = PumpAsync();
+        Device?.Set(LightMap.ToChanges(cmd));
     }
 
     /// <summary>Shows a state without sending it to the light (for the design screenshots). null puts back the real one.</summary>
     internal void Preview(LightState? state)
     {
-        Shown = state ?? Confirmed;
+        preview = state;
         Changed?.Invoke();
     }
 
     public void TogglePower() => Submit(LightCommand.Power(!(Shown?.On ?? false)));
-
-    async Task PumpAsync()
-    {
-        pumping = true;
-        try
-        {
-            while (pending is { } cmd)
-            {
-                pending = null;
-                try
-                {
-                    string via = await Task.Run(() => controller.ExecuteAsync(cmd));
-                    Confirmed = (Confirmed ?? Shown ?? new LightState()).Apply(cmd) with { Via = via };
-                    SetStatus("ok", ViaText(via));
-                }
-                catch (Exception e)
-                {
-                    SetStatus("error", LightController.Friendly(e));
-                    if (pending == null) Shown = Confirmed; // show what the light really is
-                }
-                Changed?.Invoke();
-            }
-        }
-        finally
-        {
-            pumping = false;
-            Changed?.Invoke();
-        }
-    }
 
     // ------------------------------------------------------------ music sync
 
@@ -214,42 +171,39 @@ public sealed class LightSession
     }
 
     /// <summary>Puts the light back the way it was before music sync.</summary>
-    public async Task RestoreAsync(LightState before)
+    async Task RestoreAsync(LightState before)
     {
+        if (Device is not { } device) return;
         try
         {
-            await Task.Run(async () =>
-            {
-                await controller.ExecuteAsync(before.IsColour
-                    ? LightCommand.Colour(before.H, before.S, before.V)
-                    : LightCommand.White(before.Brightness, before.Temp));
-                if (!before.On) await controller.ExecuteAsync(LightCommand.Power(false));
-            });
+            await Task.Run(() => SendBackAsync(device, before));
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            SetStatus("error", LightController.Friendly(e));
+            // the refresh shows what's wrong
         }
-        await RefreshAsync();
+        await device.RefreshAsync();
+    }
+
+    /// <summary>The colour first, then off if it was off, so it comes back on looking the same.</summary>
+    static async Task SendBackAsync(DeviceSession device, LightState before)
+    {
+        await device.Link.ApplyAsync(LightMap.ToChanges(before.IsColour
+            ? LightCommand.Colour(before.H, before.S, before.V)
+            : LightCommand.White(before.Brightness, before.Temp)));
+        if (!before.On) await device.Link.ApplyAsync(LightMap.ToChanges(LightCommand.Power(false)));
     }
 
     /// <summary>On quit: stop music and restore the light, waiting at most a few seconds.</summary>
     public void Shutdown()
     {
-        poll?.Stop();
         if (!music.Running) return;
         var before = beforeMusic;
         bool streamed = music.Streamed;
         restoreAfterMusic = false;
         music.Stop(wait: true);
-        if (before == null || !streamed) return;
-        var restore = Task.Run(async () =>
-        {
-            await controller.ExecuteAsync(before.IsColour
-                ? LightCommand.Colour(before.H, before.S, before.V)
-                : LightCommand.White(before.Brightness, before.Temp));
-            if (!before.On) await controller.ExecuteAsync(LightCommand.Power(false));
-        });
+        if (before == null || !streamed || Device is not { } device) return;
+        var restore = Task.Run(() => SendBackAsync(device, before));
         try { restore.Wait(4000); } catch { }
     }
 }

@@ -25,6 +25,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Run the tests
+        run: dotnet test tests -nologo
+
       - name: Build the app
         id: build
         shell: pwsh

@@ -175,7 +175,7 @@ public sealed partial class AcPage : Page
 
         ErrorBar.Closed += (_, _) =>
         {
-            if (unit != null) errorDismissed.Add(unit.Config.Mac);
+            if (unit != null) errorDismissed.Add(unit.Id);
             ErrorBar.Visibility = Visibility.Collapsed;
         };
         Hub.ListChanged += BuildUnits;
@@ -404,10 +404,10 @@ public sealed partial class AcPage : Page
     void BuildUnits()
     {
         syncing = true;
-        string? keep = unit?.Config.Mac;
+        string? keep = unit?.Id;
         UnitBar.Items.Clear();
-        foreach (var u in Hub.Units) UnitBar.Items.Add(new SelectorBarItem { Text = u.Config.DisplayName, Tag = u });
-        unit = Hub.Units.FirstOrDefault(u => u.Config.Mac == keep) ?? Hub.Units.FirstOrDefault();
+        foreach (var u in Hub.Units) UnitBar.Items.Add(new SelectorBarItem { Text = u.DisplayName, Tag = u });
+        unit = Hub.Units.FirstOrDefault(u => u.Id == keep) ?? Hub.Units.FirstOrDefault();
         UnitBar.SelectedItem = UnitBar.Items.FirstOrDefault(i => i.Tag == unit);
         RenameButton.Visibility = UnitBar.Visibility = Hub.Units.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SetupBar.IsOpen = Hub.Units.Count == 0;
@@ -432,7 +432,7 @@ public sealed partial class AcPage : Page
         int v = st.Get(key);
         if (v is >= 2 and <= 6)
         {
-            lastPosition[unit!.Config.Mac + key] = v;
+            lastPosition[unit!.Id + key] = v;
             return (v - 2, false, "Fixed: " + names[v - 2].ToLowerInvariant());
         }
         return v switch
@@ -452,9 +452,9 @@ public sealed partial class AcPage : Page
         {
             var p = Palette.For(this);
             var st = unit.Shown;
-            ErrorBar.IsOpen = unit.StatusKind == "error" && !errorDismissed.Contains(unit.Config.Mac);
+            ErrorBar.IsOpen = unit.StatusKind == "error" && !errorDismissed.Contains(unit.Id);
             ErrorBar.Visibility = ErrorBar.IsOpen ? Visibility.Visible : Visibility.Collapsed;
-            if (unit.StatusKind == "ok") errorDismissed.Remove(unit.Config.Mac);
+            if (unit.StatusKind == "ok") errorDismissed.Remove(unit.Id);
             ErrorBar.Message = unit.StatusText;
             bool known = st != null, on = st?.On == true;
             foreach (var c in new Control[] { PowerSwitch, minus, plus, fanPanel.Auto, vPanel.Auto, hPanel.Auto, vPanel.Swing!, hPanel.Swing! })
@@ -490,8 +490,8 @@ public sealed partial class AcPage : Page
             // Fan speed
             int speed = st?.FanSpeed ?? 3;
             bool fanAuto = speed == 0;
-            int level = fanAuto ? (lastFan.TryGetValue(unit.Config.Mac, out var lf) ? lf : 3) : speed;
-            if (!fanAuto) lastFan[unit.Config.Mac] = speed;
+            int level = fanAuto ? (lastFan.TryGetValue(unit.Id, out var lf) ? lf : 3) : speed;
+            if (!fanAuto) lastFan[unit.Id] = speed;
             fanPanel.Status.Text = st == null ? "" : fanAuto ? "Automatic: the unit sets the speed" : FanLevelNames[speed - 1];
             fanPanel.Arc.Show(p, level - 1, false, known && !fanAuto);
             fanScene.Show(p, on, fanAuto, level);
@@ -605,17 +605,17 @@ public sealed partial class AcPage : Page
     void SetFan(int speed)
     {
         if (unit == null) return;
-        lastFan[unit.Config.Mac] = speed;
+        lastFan[unit.Id] = speed;
         unit.Set(("WdSpd", speed));
     }
 
     void ToggleFanAuto()
     {
         if (unit?.Shown is not { } st) return;
-        if (st.FanSpeed == 0) unit.Set(("WdSpd", lastFan.TryGetValue(unit.Config.Mac, out var last) ? last : 3));
+        if (st.FanSpeed == 0) unit.Set(("WdSpd", lastFan.TryGetValue(unit.Id, out var last) ? last : 3));
         else
         {
-            lastFan[unit.Config.Mac] = st.FanSpeed;
+            lastFan[unit.Id] = st.FanSpeed;
             unit.Set(("WdSpd", 0));
         }
     }
@@ -625,7 +625,7 @@ public sealed partial class AcPage : Page
         if (unit?.Shown is not { } st) return;
         bool swinging = st.Get(key) == 1 || (key == "SwUpDn" && st.Get(key) is >= 7 and <= 11);
         // Turning swing off goes back to the last fixed direction, or lets the unit choose.
-        int off = lastPosition.TryGetValue(unit.Config.Mac + key, out var last) ? last : 0;
+        int off = lastPosition.TryGetValue(unit.Id + key, out var last) ? last : 0;
         unit.Set((key, swinging ? off : 1));
     }
 
@@ -644,7 +644,7 @@ public sealed partial class AcPage : Page
 
     void RenameFlyout_Opening(object sender, object e)
     {
-        RenameBox.Text = unit?.Config.Name ?? "";
+        RenameBox.Text = unit?.Name ?? "";
         RenameBox.SelectAll();
     }
 

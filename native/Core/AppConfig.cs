@@ -55,34 +55,12 @@ public static class AppInfo
     }
 }
 
-public sealed class DeviceConfig
-{
-    public string Id { get; set; } = "";
-    public string Ip { get; set; } = "";
-    public string Version { get; set; } = "3.5";
-    public string Key { get; set; } = "";
-    public string Name { get; set; } = "";
-    public DeviceConfig Clone() => (DeviceConfig)MemberwiseClone();
-}
-
 public sealed class CloudConfig
 {
     public string Region { get; set; } = "eu";
     public string ApiKey { get; set; } = "";
     public string ApiSecret { get; set; } = "";
     public CloudConfig Clone() => (CloudConfig)MemberwiseClone();
-}
-
-/// <summary>A paired Gree air conditioner.</summary>
-public sealed class AcConfig
-{
-    public string Name { get; set; } = "";
-    public string Ip { get; set; } = "";
-    public string Mac { get; set; } = "";
-    public string Key { get; set; } = "";
-    public bool Gcm { get; set; }
-    public string DisplayName => string.IsNullOrWhiteSpace(Name) ? "Air conditioner" : Name;
-    public AcConfig Clone() => (AcConfig)MemberwiseClone();
 }
 
 public sealed class MusicPrefs
@@ -106,12 +84,12 @@ public sealed class AppConfig
 {
     /// <summary>local (home network only) | auto (home network, then Tuya Cloud) | cloud</summary>
     public string Connection { get; set; } = "local";
-    public DeviceConfig Device { get; set; } = new();
+    /// <summary>Every saved device, of any brand.</summary>
+    public List<DeviceRecord> Devices { get; set; } = [];
     public CloudConfig Cloud { get; set; } = new();
     public string Theme { get; set; } = "auto"; // auto | light | dark
     public bool CloseToTray { get; set; } = true;
     public MusicPrefs Music { get; set; } = new();
-    public List<AcConfig> Acs { get; set; } = [];
 
     JsonObject root = new();
     static readonly object FileGate = new();
@@ -154,45 +132,72 @@ public sealed class AppConfig
                 Thread.Sleep(200);
             }
         }
-        var r0 = cfg.root;
-        // The cloud is only used when it was chosen. A file without the setting is from when Automatic was the default.
-        cfg.Connection = OneOf(Str(r0, "connection", cfg.LoadedFromFile ? "auto" : "local"), "local", "auto", "cloud");
+        cfg.Read();
+        return cfg;
+    }
 
-        var d = r0["device"] as JsonObject;
-        cfg.Device.Id = Str(d, "id", cfg.Device.Id);
-        cfg.Device.Ip = Str(d, "ip", cfg.Device.Ip);
-        cfg.Device.Version = Str(d, "version", cfg.Device.Version);
-        cfg.Device.Key = Str(d, "key", "");
-        cfg.Device.Name = Str(d, "name", "");
+    /// <summary>Settings from a file's text (Load does this with the real file).</summary>
+    public static AppConfig Parse(string json)
+    {
+        var cfg = new AppConfig { root = (JsonObject)JsonNode.Parse(json)!, LoadedFromFile = true };
+        cfg.Read();
+        return cfg;
+    }
+
+    void Read()
+    {
+        var r0 = root;
+        // The cloud is only used when it was chosen. A file without the setting is from when Automatic was the default.
+        Connection = OneOf(Str(r0, "connection", LoadedFromFile ? "auto" : "local"), "local", "auto", "cloud");
+
+        Devices = r0["devices"] is JsonArray saved
+            ? saved.OfType<JsonObject>().Select(DeviceRecord.FromJson).OfType<DeviceRecord>().ToList()
+            : OldDevices(r0);
 
         var c = r0["cloud"] as JsonObject;
-        cfg.Cloud.Region = Str(c, "region", "eu");
-        cfg.Cloud.ApiKey = Str(c, "api_key", "");
-        cfg.Cloud.ApiSecret = Str(c, "api_secret", "");
+        Cloud.Region = Str(c, "region", "eu");
+        Cloud.ApiKey = Str(c, "api_key", "");
+        Cloud.ApiSecret = Str(c, "api_secret", "");
 
         var a = r0["app"] as JsonObject;
-        cfg.Theme = OneOf(Str(a, "theme", "auto"), "auto", "light", "dark");
-        cfg.CloseToTray = Bool(a, "close_to_tray", true);
+        Theme = OneOf(Str(a, "theme", "auto"), "auto", "light", "dark");
+        CloseToTray = Bool(a, "close_to_tray", true);
 
         var m = a?["music"] as JsonObject;
-        cfg.Music.Style = OneOf(Str(m, "style", "spectrum"), "spectrum", MusicPrefs.Styles);
-        cfg.Music.Sensitivity = Math.Clamp(Int(m, "sensitivity", 55), 0, 100);
-        cfg.Music.Hue = ((Int(m, "hue", 280) % 360) + 360) % 360;
+        Music.Style = OneOf(Str(m, "style", "spectrum"), "spectrum", MusicPrefs.Styles);
+        Music.Sensitivity = Math.Clamp(Int(m, "sensitivity", 55), 0, 100);
+        Music.Hue = ((Int(m, "hue", 280) % 360) + 360) % 360;
         int fps = Int(m, "fps", 20);
-        cfg.Music.Fps = MusicPrefs.Speeds.Contains(fps) ? fps : 20;
-        cfg.Music.Source = Str(m, "source", MusicPrefs.SystemSource);
+        Music.Fps = MusicPrefs.Speeds.Contains(fps) ? fps : 20;
+        Music.Source = Str(m, "source", MusicPrefs.SystemSource);
+    }
 
+    /// <summary>
+    /// The devices in a file from before 2.6, which had one light ("device") and a list of Gree units ("acs").
+    /// Those sections stay in the file as they were, so an older version still opens with them.
+    /// </summary>
+    static List<DeviceRecord> OldDevices(JsonObject r0)
+    {
+        var list = new List<DeviceRecord>();
+        if (r0["device"] is JsonObject d && (Str(d, "id", "").Length > 0 || Str(d, "key", "").Length > 0))
+        {
+            var light = new DeviceRecord
+            {
+                Driver = TuyaDriver.DriverId, Kind = Kinds.Light,
+                HardwareId = Str(d, "id", ""), Name = Str(d, "name", ""), Address = Str(d, "ip", ""),
+            };
+            light.Set("version", Str(d, "version", "3.5"));
+            light.Set("key", Str(d, "key", ""));
+            list.Add(light);
+        }
         if (r0["acs"] is JsonArray acs)
             foreach (var item in acs.OfType<JsonObject>())
             {
-                var ac = new AcConfig
-                {
-                    Name = Str(item, "name", ""), Ip = Str(item, "ip", ""), Mac = Str(item, "mac", ""),
-                    Key = Str(item, "key", ""), Gcm = Str(item, "enc", "ecb") == "gcm",
-                };
-                if (ac.Mac.Length > 0 && ac.Ip.Length > 0 && cfg.Acs.All(x => x.Mac != ac.Mac)) cfg.Acs.Add(ac);
+                string mac = Str(item, "mac", ""), ip = Str(item, "ip", "");
+                if (mac.Length > 0 && ip.Length > 0 && list.All(x => x.HardwareId != mac))
+                    list.Add(GreeDriver.NewRecord(Str(item, "name", ""), ip, mac, Str(item, "key", ""), Str(item, "enc", "ecb") == "gcm"));
             }
-        return cfg;
+        return list;
     }
 
     public void Save()
@@ -206,10 +211,22 @@ public sealed class AppConfig
             throw new InvalidOperationException(
                 "Not saved: a settings file appeared after Home Control started without one. Quit Home Control and open it again.");
 
+        string text = ToText();
+        lock (FileGate)
+        {
+            Directory.CreateDirectory(AppInfo.ConfigDir);
+            var tmp = AppInfo.ConfigPath + ".tmp";
+            File.WriteAllText(tmp, text);
+            File.Move(tmp, AppInfo.ConfigPath, overwrite: true); // atomic replace: never half a file
+        }
+        LoadedFromFile = true;
+    }
+
+    /// <summary>The settings as they're saved.</summary>
+    public string ToText()
+    {
         root["connection"] = Connection;
-        var d = Section(root, "device");
-        d["id"] = Device.Id; d["ip"] = Device.Ip; d["version"] = Device.Version;
-        d["key"] = Device.Key; d["name"] = Device.Name;
+        root["devices"] = new JsonArray([.. Devices.Select(d => (JsonNode)d.ToJson())]);
         var c = Section(root, "cloud");
         c["region"] = Cloud.Region; c["api_key"] = Cloud.ApiKey; c["api_secret"] = Cloud.ApiSecret;
         var a = Section(root, "app");
@@ -217,22 +234,7 @@ public sealed class AppConfig
         var m = Section(a, "music");
         m["style"] = Music.Style; m["sensitivity"] = Music.Sensitivity; m["hue"] = Music.Hue;
         m["fps"] = Music.Fps; m["source"] = Music.Source;
-        var acs = new JsonArray();
-        foreach (var ac in Acs)
-            acs.Add(new JsonObject
-            {
-                ["name"] = ac.Name, ["ip"] = ac.Ip, ["mac"] = ac.Mac, ["key"] = ac.Key, ["enc"] = ac.Gcm ? "gcm" : "ecb",
-            });
-        root["acs"] = acs;
-
-        lock (FileGate)
-        {
-            Directory.CreateDirectory(AppInfo.ConfigDir);
-            var tmp = AppInfo.ConfigPath + ".tmp";
-            File.WriteAllText(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(tmp, AppInfo.ConfigPath, overwrite: true); // atomic replace: never half a file
-        }
-        LoadedFromFile = true;
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 
     static JsonObject Section(JsonObject parent, string name)

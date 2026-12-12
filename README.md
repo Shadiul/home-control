@@ -2,7 +2,7 @@
 
 Control a Tuya (Smart Life) Wi-Fi light and Gree air conditioners from Windows, over your home network.
 
-**Home Control 2.5** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
+**Home Control 2.6** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
 same UI framework Windows 11's own apps use. It talks to the devices directly: the light's encrypted local protocol
 (Tuya 3.5), the Tuya Cloud API (optional), the Gree air conditioner protocol and music analysis are all in C#.
 Nothing else needs to be installed, and no server or account is needed for the air conditioners.
@@ -178,19 +178,21 @@ the settings folder itself too, if it finds only the old one.
 ## Files
 
 - `native/`: the app.
-  - `Core/`: light protocol (`TuyaProtocol.cs`, `TuyaLink.cs`), cloud API (`TuyaCloud.cs`), routing between them
-    (`LightController.cs`), state model, network discovery, and settings. Air conditioners: `Gree.cs` (encryption,
-    scan, pairing, status and commands) and `AcState.cs`. `Demo.cs`: the simulated devices for `--demo`.
+  - `Core/`: settings, protocols and the device engine, with no UI code. `Devices/` holds the engine: each brand is a
+    driver that finds, pairs, reads and changes its devices, and describes them as a list of features. Tuya:
+    `TuyaLight.cs`, `TuyaLink.cs`, `TuyaProtocol.cs`, `TuyaCloud.cs`. Gree: `Gree.cs`. `Demo.cs`: the simulated devices
+    for `--demo`.
   - `Music/`: WASAPI audio capture (NAudio), FFT analysis and beat detection, and the streaming engine.
   - `Pages/`: the Light, Music sync, Air conditioners and Settings pages (XAML). `AirflowIcons.cs` holds the
     airflow arrows, drawn by a small script as filled shapes so they take the button's text colour.
-  - `MainWindow`, `App`, `LightSession.cs` and `AcHub.cs` (shared UI state), and `Shell/` (tray icon, startup, uninstall).
+  - `MainWindow`, `App`, `LightSession.cs` and `AcHub.cs` (the engine's devices, as the pages use them), and `Shell/` (tray icon, startup, uninstall).
   - Libraries: Windows App SDK 1.8, CommunityToolkit SettingsControls (Windows Settings-style cards),
     H.NotifyIcon (tray icon), NAudio.Wasapi (audio capture).
+- `tests/`: tests for the engine, settings and protocols. `dotnet test tests` runs them, with no devices needed.
 - `probe/`: a small console program that tests the protocol code against the light. `Probe.exe gree` finds and
-  pairs the air conditioners, reads them and blinks the first one's display light (`--save` stores them in settings).
-- Settings: `%APPDATA%\Home Control\config.json`. It holds your local key, cloud secret and the air conditioners'
-  keys, so keep it private.
+  pairs the air conditioners, reads them and blinks the first one's display light.
+- Settings: `%APPDATA%\Home Control\config.json`. It holds your devices' keys and the Tuya Cloud secret, so keep
+  it private.
 - The earlier Python versions (a PySide6 app and a browser panel) were removed after 2.4.1; they're in the git
   history up to commit `b5eabaf`.
 

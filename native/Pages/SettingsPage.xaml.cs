@@ -21,6 +21,9 @@ public sealed partial class SettingsPage : Page
 
     static App A => App.Instance!;
 
+    /// <summary>The light's saved details, or null before one is set up.</summary>
+    static TuyaDetails? Light => A.Session.Device?.Record is { Driver: TuyaDriver.DriverId } r ? new TuyaDetails(r) : null;
+
     public SettingsPage()
     {
         syncing = true; // controls raise change events while the XAML loads
@@ -52,13 +55,15 @@ public sealed partial class SettingsPage : Page
         var c = A.Config;
         Select(ConnBox, c.Connection);
 
-        DeviceId.Text = c.Device.Id;
-        DeviceIp.Text = c.Device.Ip;
-        if (!DeviceVersion.Items.Contains(c.Device.Version)) DeviceVersion.Items.Add(c.Device.Version);
-        DeviceVersion.SelectedItem = c.Device.Version;
+        var light = Light;
+        string version = light?.Version ?? "3.5";
+        DeviceId.Text = light?.Id ?? "";
+        DeviceIp.Text = light?.Ip ?? "";
+        if (!DeviceVersion.Items.Contains(version)) DeviceVersion.Items.Add(version);
+        DeviceVersion.SelectedItem = version;
         DeviceKey.Password = "";
-        DeviceKey.PlaceholderText = c.Device.Key.Length > 0 ? "Saved. Leave blank to keep it." : "Not set";
-        DeviceExpander.Header = string.IsNullOrWhiteSpace(c.Device.Name) ? "Light" : c.Device.Name;
+        DeviceKey.PlaceholderText = light?.Key.Length > 0 ? "Saved. Leave blank to keep it." : "Not set";
+        DeviceExpander.Header = A.Session.Name;
         ShowConnection();
 
         Select(CloudRegion, c.Cloud.Region);
@@ -87,8 +92,8 @@ public sealed partial class SettingsPage : Page
             "cloud" => "Over the internet, through Tuya Cloud. Music sync still uses the home network.",
             _ => "Your Wi-Fi first, and Tuya Cloud when that fails",
         };
-        DeviceExpander.Description = (c.Device.Ip.Length > 0 ? $"Tuya · {c.Device.Ip} · " : "Tuya · no address yet · ")
-                                     + (c.Device.Key.Length > 0 ? "local key saved" : "no local key")
+        DeviceExpander.Description = (Light?.Ip.Length > 0 ? $"Tuya · {Light.Ip} · " : "Tuya · no address yet · ")
+                                     + (Light?.Key.Length > 0 ? "local key saved" : "no local key")
                                      + (cloud && c.Connection == "auto" ? " · cloud backup on" : "");
 
         // Tuya only gives out the local key through its cloud, so home network users need this once.
@@ -108,30 +113,31 @@ public sealed partial class SettingsPage : Page
         foreach (var u in A.Acs.Units)
         {
             var unit = u;
-            string mac = string.Join(":", Enumerable.Range(0, u.Config.Mac.Length / 2).Select(i => u.Config.Mac.Substring(i * 2, 2)));
+            var record = u.Device.Record;
+            string mac = string.Join(":", record.HardwareId.Chunk(2).Select(c => new string(c)));
             var dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
             var status = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
             status.SetValue(TextBlock.ForegroundProperty, Resources.TryGetValue("TextFillColorSecondaryBrush", out var b) ? b : null);
 
-            var nameBox = new TextBox { Width = 220, Text = u.Config.Name, PlaceholderText = "For example, Bedroom" };
+            var nameBox = new TextBox { Width = 220, Text = u.Name, PlaceholderText = "For example, Bedroom" };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(nameBox, "Name");
             var rename = new Button { Content = "Save", MinWidth = 80 };
             rename.Click += (_, _) =>
             {
                 if (nameBox.Text.Trim().Length == 0) return;
                 A.Acs.Rename(unit, nameBox.Text);
-                Notify(InfoBarSeverity.Success, "Renamed", $"It's now called {unit.Config.DisplayName}.");
+                Notify(InfoBarSeverity.Success, "Renamed", $"It's now called {unit.DisplayName}.");
             };
             var remove = new Button { Content = "Remove" };
             remove.Click += (_, _) =>
             {
                 A.Acs.Remove(unit);
-                Notify(InfoBarSeverity.Informational, "Removed", $"{unit.Config.DisplayName} was removed. Use Find devices to add it again.");
+                Notify(InfoBarSeverity.Informational, "Removed", $"{unit.DisplayName} was removed. Use Find devices to add it again.");
             };
             var row = new SettingsExpander
             {
-                Header = u.Config.DisplayName,
-                Description = $"Gree · {u.Config.Ip} · {mac}",
+                Header = u.DisplayName,
+                Description = $"{u.Device.Driver.Name} · {record.Address} · {mac}",
                 HeaderIcon = new PathIcon { Data = Draw.Geo(SnowflakeData) },
                 Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { dot, status } },
                 Items =
@@ -172,7 +178,7 @@ public sealed partial class SettingsPage : Page
             dot.Fill = Palette.B(Dot(unit.StatusKind));
             status.Text = unit.StatusKind switch { "ok" => "Connected", "busy" => "Connecting…", _ => "Not connected" };
             status.Foreground = Palette.B(p.Text2);
-            row.Header = unit.Config.DisplayName;
+            row.Header = unit.DisplayName;
         }
         LightStatus.Foreground = Palette.B(p.Text2);
     }
@@ -222,8 +228,7 @@ public sealed partial class SettingsPage : Page
 
     void Reconnect()
     {
-        A.Controller.Reset();
-        _ = A.Session.RefreshAsync();
+        foreach (var d in A.Devices.Sessions.Where(d => d.Record.Driver == TuyaDriver.DriverId)) d.Reconnect();
     }
 
     void Conn_Changed(object sender, SelectionChangedEventArgs e)
@@ -240,14 +245,19 @@ public sealed partial class SettingsPage : Page
         Busy.IsActive = true;
         try
         {
-            var steps = await Task.Run(() => A.Controller.DiagnoseAsync());
+            if (A.Session.Device?.Link is not IConnectionCheck link)
+            {
+                Notify(InfoBarSeverity.Informational, "No light yet", "Enter the light's details below first.");
+                return;
+            }
+            var steps = await Task.Run(() => link.CheckAsync());
             Load(); // the IP may have been updated
             _ = A.Session.RefreshAsync();
             await ShowCheckAsync(steps);
         }
         catch (Exception ex)
         {
-            Notify(InfoBarSeverity.Error, "Check failed", LightController.Friendly(ex));
+            Notify(InfoBarSeverity.Error, "Check failed", LedException.Friendly(ex));
         }
         finally
         {
@@ -256,7 +266,7 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    async Task ShowCheckAsync(List<LightController.CheckStep> steps)
+    async Task ShowCheckAsync(List<CheckStep> steps)
     {
         var list = new StackPanel { Spacing = 14, MinWidth = 380 };
         foreach (var s in steps)
@@ -316,13 +326,27 @@ public sealed partial class SettingsPage : Page
             Notify(InfoBarSeverity.Warning, "Check the local key", "A Tuya local key is 16 characters long.");
             return;
         }
-        var d = A.Config.Device;
-        d.Id = id;
-        d.Ip = ip;
-        d.Version = DeviceVersion.SelectedItem as string ?? "3.5";
+        bool isNew = Light == null;
+        var record = isNew ? new DeviceRecord { Driver = TuyaDriver.DriverId, Kind = Kinds.Light } : A.Session.Device!.Record;
+        var d = new TuyaDetails(record) { Id = id, Ip = ip, Version = DeviceVersion.SelectedItem as string ?? "3.5" };
         if (key.Length > 0) d.Key = key;
-        if (!Save()) return;
-        Reconnect();
+        if (isNew)
+        {
+            try
+            {
+                A.Devices.Add(record);
+            }
+            catch (Exception ex)
+            {
+                Notify(InfoBarSeverity.Error, "Couldn't save settings", ex.Message);
+                return;
+            }
+        }
+        else
+        {
+            if (!Save()) return;
+            Reconnect();
+        }
         Load();
         Notify(InfoBarSeverity.Success, "Saved", "Reconnecting with the new details.");
     }
@@ -350,7 +374,9 @@ public sealed partial class SettingsPage : Page
         CloudBusy.IsActive = true;
         try
         {
-            string name = await Task.Run(() => A.Controller.FetchKeyFromCloudAsync());
+            if (AppInfo.Demo) throw new LedException("This is the demo: there's no Tuya Cloud account to ask.");
+            if (A.Session.Device?.Link is not TuyaLight light) throw new LedException("Enter the light's device ID and IP address above first, and save them.");
+            string name = await Task.Run(() => light.FetchKeyFromCloudAsync());
             Load();
             _ = A.Session.RefreshAsync();
             Notify(InfoBarSeverity.Success, "Got the local key",
@@ -358,7 +384,7 @@ public sealed partial class SettingsPage : Page
         }
         catch (Exception ex)
         {
-            Notify(InfoBarSeverity.Error, "Couldn't get the local key", LightController.Friendly(ex));
+            Notify(InfoBarSeverity.Error, "Couldn't get the local key", LedException.Friendly(ex));
         }
         finally
         {

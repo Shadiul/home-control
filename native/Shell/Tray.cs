@@ -72,7 +72,7 @@ sealed class Tray : IDisposable
         foreach (var u in app.Acs.Units)
         {
             var unit = u;
-            var sub = new MenuFlyoutSubItem { Text = unit.Config.DisplayName };
+            var sub = new MenuFlyoutSubItem { Text = unit.DisplayName };
             var power = new MenuFlyoutItem { Text = "Turn on", Command = OnUi(unit.TogglePower) };
             sub.Items.Add(power);
             sub.Items.Add(new MenuFlyoutItem
@@ -101,7 +101,7 @@ sealed class Tray : IDisposable
         foreach (var (unit, sub, power) in acItems)
         {
             var ac = unit.Shown;
-            sub.Text = ac == null ? unit.Config.DisplayName : $"{unit.Config.DisplayName} · {ac.Describe()}";
+            sub.Text = ac == null ? unit.DisplayName : $"{unit.DisplayName} · {ac.Describe()}";
             power.Text = ac?.On == true ? "Turn off" : "Turn on";
         }
     }
