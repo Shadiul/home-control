@@ -20,6 +20,14 @@ if (args.Length > 0 && args[0] == "find")
     return;
 }
 
+if (args.Length > 0 && args[0] == "update")
+{
+    // What the app's update check finds.
+    var latest = await new HomeControl.Core.GitHubReleases(Path.Combine(Path.GetTempPath(), "home-control-probe")).LatestAsync(default);
+    Console.WriteLine(latest == null ? "no published release with an installer" : $"{latest.Version}: {latest.Setup}\n  sha256 {latest.Sha256}");
+    return;
+}
+
 // 8 s of synthetic music at 48 kHz: a kick drum every 128 BPM beat, hi-hats, and a bass line.
 const int sr = 48000;
 var rnd = new Random(1);

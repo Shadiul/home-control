@@ -43,13 +43,14 @@ sealed class Tray : IDisposable
         app.Devices.Changed += Update;
         app.Devices.ListChanged += Update;
         app.Sync.Changed += Update;
+        app.Updates.Changed += Update;
     }
 
     /// <summary>Tray clicks can arrive on the icon's message thread: run actions on the UI thread.</summary>
     RelayCommand OnUi(Action action) => new(() => app.UI.TryEnqueue(() => action()));
 
     /// <summary>What the menu is made of: the devices and what they can do (certain after their first read), and music sync.</summary>
-    string Layout() => string.Join("|", app.Devices.Sessions.Select(d => d.Id + ":" + string.Join(",", d.Features.Select(f => f.Key)))) + (app.Sync.Light != null);
+    string Layout() => string.Join("|", app.Devices.Sessions.Select(d => d.Id + ":" + string.Join(",", d.Features.Select(f => f.Key)))) + (app.Sync.Light != null) + app.Updates.Release?.Version;
 
     /// <summary>The only light's power and scenes are right on the menu; every other device has a submenu of its own.</summary>
     void Build()
@@ -81,6 +82,12 @@ sealed class Tray : IDisposable
             live.Add((device, sub, power));
         }
         Separate();
+        if (app.Updates.Release is { } release)
+            menu.Items.Add(new MenuFlyoutItem
+            {
+                Text = $"Update to {release.Version}",
+                Command = OnUi(() => _ = app.Updates.UpdateAsync(toTray: !app.Window.AppWindow.IsVisible)),
+            });
         menu.Items.Add(new MenuFlyoutItem { Text = "Quit", Command = OnUi(app.Quit) });
     }
 

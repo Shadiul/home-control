@@ -81,6 +81,16 @@ public sealed class MusicPrefs
     public string Light { get; set; } = "";
 }
 
+public sealed class UpdatePrefs
+{
+    /// <summary>Look for a new release once a day.</summary>
+    public bool Auto { get; set; } = true;
+    /// <summary>The release whose notice the user closed.</summary>
+    public string Dismissed { get; set; } = "";
+    /// <summary>The version that ran last, to notice an update.</summary>
+    public string LastVersion { get; set; } = "";
+}
+
 /// <summary>
 /// Settings in %APPDATA%\Home Control\config.json (the same layout earlier versions used under "LED Control").
 /// Values are read defensively, and keys this version doesn't know are kept when saving.
@@ -95,6 +105,7 @@ public sealed class AppConfig
     public string Theme { get; set; } = "auto"; // auto | light | dark
     public bool CloseToTray { get; set; } = true;
     public MusicPrefs Music { get; set; } = new();
+    public UpdatePrefs Updates { get; set; } = new();
 
     JsonObject root = new();
     static readonly object FileGate = new();
@@ -176,6 +187,11 @@ public sealed class AppConfig
         Music.Fps = MusicPrefs.Speeds.Contains(fps) ? fps : 20;
         Music.Source = Str(m, "source", MusicPrefs.SystemSource);
         Music.Light = Str(m, "light", "");
+
+        var u = a?["updates"] as JsonObject;
+        Updates.Auto = Bool(u, "auto", true);
+        Updates.Dismissed = Str(u, "dismissed", "");
+        Updates.LastVersion = Str(u, "last_version", "");
     }
 
     /// <summary>
@@ -240,6 +256,8 @@ public sealed class AppConfig
         var m = Section(a, "music");
         m["style"] = Music.Style; m["sensitivity"] = Music.Sensitivity; m["hue"] = Music.Hue;
         m["fps"] = Music.Fps; m["source"] = Music.Source; m["light"] = Music.Light;
+        var u = Section(a, "updates");
+        u["auto"] = Updates.Auto; u["dismissed"] = Updates.Dismissed; u["last_version"] = Updates.LastVersion;
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 

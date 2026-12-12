@@ -9,6 +9,21 @@
         <Grid Padding="{StaticResource PagePadding}">
             <StackPanel MaxWidth="{StaticResource PageMaxWidth}" Spacing="28">
 
+                <!-- A new version, or the one just installed -->
+                <InfoBar x:Name="UpdateBar" IsClosable="True" Closed="UpdateBar_Closed" Visibility="Collapsed">
+                    <InfoBar.Content>
+                        <StackPanel Spacing="8" Margin="0,0,0,14">
+                            <ProgressBar x:Name="UpdateProgress" Maximum="1" Width="320" HorizontalAlignment="Left" Visibility="Collapsed"
+                                         AutomationProperties.Name="Download progress" />
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Button x:Name="UpdateButton" Content="Update now" Style="{StaticResource AccentButtonStyle}" Click="Update_Click" />
+                                <Button x:Name="CancelUpdateButton" Content="Cancel" Click="CancelUpdate_Click" />
+                                <HyperlinkButton x:Name="WhatsNewButton" Content="What's new" Click="WhatsNew_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </InfoBar.Content>
+                </InfoBar>
+
                 <!-- Banner: the sky over the house, with the live state of each device drawn into it -->
                 <Grid x:Name="Hero" CornerRadius="16" MinHeight="196" SizeChanged="Hero_SizeChanged">
                     <Grid.Background>

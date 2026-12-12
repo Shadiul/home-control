@@ -26,6 +26,10 @@
 #endif
 
 #define AppExe "HomeControl.exe"
+; What the app is started with; a test copy uses --demo, to keep away from the real settings.
+#ifndef AppArgs
+  #define AppArgs ""
+#endif
 #define Repo "https://github.com/Shadiul/home-control"
 #define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"
 ; Versions up to 2.8 were installed by a script, which made this entry in Settings > Apps.
@@ -104,7 +108,14 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Contro
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Check: WantsDesktopIcon
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Parameters: "{#AppArgs}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; The app updating itself runs this silently with /relaunch=window or /relaunch=tray, to come back the way it was.
+Filename: "{app}\{#AppExe}"; Parameters: "{code:RelaunchParameters}"; Flags: nowait skipifnotsilent runasoriginaluser; Check: WantsRelaunch
+
+[UninstallDelete]
+; A download the app was still holding, if any. Settings and device keys in %APPDATA% stay.
+Type: filesandordirs; Name: "{localappdata}\{#AppName}\Updates"
+Type: dirifempty; Name: "{localappdata}\{#AppName}"
 
 [Code]
 var
@@ -189,6 +200,17 @@ end;
 procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
 begin
   if MaxProgress > 0 then BarFill.Width := MulDiv(BarTrack.Width, CurProgress, MaxProgress);
+end;
+
+function WantsRelaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch}') <> '';
+end;
+
+function RelaunchParameters(Param: String): String;
+begin
+  Result := '{#AppArgs}';
+  if CompareText(ExpandConstant('{param:relaunch}'), 'tray') = 0 then Result := Trim(Result + ' --minimized');
 end;
 
 // The folder a version up to 2.8 was put in by its script, or '' when there's none.

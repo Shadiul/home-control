@@ -104,6 +104,29 @@
                     </tk:SettingsCard>
                 </StackPanel>
 
+                <!-- Updates -->
+                <StackPanel x:Name="UpdateSection" Spacing="4">
+                    <TextBlock Text="Updates" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4" />
+                    <tk:SettingsCard x:Name="UpdateCard" Header="Home Control">
+                        <tk:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE895;" />
+                        </tk:SettingsCard.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ProgressBar x:Name="UpdateProgress" Width="120" Maximum="1" VerticalAlignment="Center" Visibility="Collapsed"
+                                         AutomationProperties.Name="Download progress" />
+                            <HyperlinkButton x:Name="WhatsNewButton" Content="What's new" Click="WhatsNew_Click" />
+                            <Button x:Name="UpdateButton" Content="Check for updates" MinWidth="140" Click="Update_Click" />
+                        </StackPanel>
+                    </tk:SettingsCard>
+                    <tk:SettingsCard Header="Look for updates every day"
+                                     Description="Asks GitHub for the newest version. Nothing about you or your devices is sent.">
+                        <tk:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE823;" />
+                        </tk:SettingsCard.HeaderIcon>
+                        <ToggleSwitch x:Name="AutoUpdateToggle" Toggled="AutoUpdate_Toggled" AutomationProperties.Name="Look for updates every day" />
+                    </tk:SettingsCard>
+                </StackPanel>
+
                 <!-- About -->
                 <StackPanel Spacing="4">
                     <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4" />
