@@ -176,6 +176,16 @@ public class EngineTests
     }
 
     [Fact]
+    public void A_light_that_was_paired_again_is_recognised_by_its_address()
+    {
+        Discovery.Found old = new("old", "10.0.0.5", "3.5"), fresh = new("new", "10.0.0.5", "3.5"), other = new("other", "10.0.0.6", "3.5");
+        Assert.Equal("new", TuyaLight.NewIdAt("old", "10.0.0.5", [other, fresh]));
+        Assert.Null(TuyaLight.NewIdAt("old", "10.0.0.5", [other]));
+        Assert.Null(TuyaLight.NewIdAt("old", "10.0.0.5", [old, fresh])); // still there, so nothing changed
+        Assert.Null(TuyaLight.NewIdAt("old", "10.0.0.5", []));
+    }
+
+    [Fact]
     public void Driver_ids_are_unique_and_the_demo_has_the_same_ones()
     {
         var ids = Drivers.All(new AppConfig()).Select(d => d.Id).ToList();

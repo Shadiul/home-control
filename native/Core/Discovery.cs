@@ -17,9 +17,9 @@ public static class Discovery
 
     public sealed record Found(string Id, string Ip, string Version);
 
-    /// <summary>Waits for one device, to notice a changed IP.</summary>
-    public static async Task<Found?> FindAsync(string deviceId, int timeoutMs = 7000, CancellationToken ct = default) =>
-        (await ListenAsync(f => f.Id == deviceId, timeoutMs, ct)).FirstOrDefault(f => f.Id == deviceId);
+    /// <summary>Every device heard until one with this ID is, or until the time is up.</summary>
+    public static Task<List<Found>> FindUntilAsync(string deviceId, int timeoutMs = 7000, CancellationToken ct = default) =>
+        ListenAsync(f => f.Id == deviceId, timeoutMs, ct);
 
     /// <summary>Every Tuya device heard within the time.</summary>
     public static Task<List<Found>> FindAllAsync(int timeoutMs = 7000, CancellationToken ct = default) =>

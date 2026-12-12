@@ -288,13 +288,22 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
         return info.Name;
     }
 
+    /// <summary>
+    /// The ID of another device announcing itself at this light's address, when the light itself wasn't heard:
+    /// pairing a light again gives it a new ID.
+    /// </summary>
+    public static string? NewIdAt(string id, string ip, IReadOnlyList<Discovery.Found> heard) =>
+        heard.Any(f => f.Id == id) ? null : heard.FirstOrDefault(f => f.Ip == ip)?.Id;
+
     /// <summary>Connection check: discovery broadcast, TCP reachability, home network and cloud routes.</summary>
     public async Task<List<CheckStep>> CheckAsync(CancellationToken ct = default)
     {
         var d = Device;
         var steps = new List<CheckStep>();
 
-        var found = await Discovery.FindAsync(d.Id, 7000, ct);
+        var heard = await Discovery.FindUntilAsync(d.Id, 12_000, ct);
+        var found = heard.FirstOrDefault(f => f.Id == d.Id);
+        string? newId = NewIdAt(d.Id, d.Ip, heard);
         if (found != null && found.Ip != d.Ip)
         {
             string old = d.Ip;
@@ -306,6 +315,9 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
         }
         else if (found != null)
             steps.Add(new("Found the light on your network", true, $"It announces itself at {found.Ip}."));
+        else if (newId != null)
+            steps.Add(new("The light has a new device ID", false,
+                          $"It was probably paired again, which also changes its local key. Save the new ID in the light's row: {newId}. Then click \"Save and get local key\"."));
         else
             steps.Add(new("Light's network announcements", null, "Not heard (normal on some routers)."));
 
@@ -313,7 +325,9 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
         steps.Add(new("Reach the light at " + d.Ip, tcp,
                       tcp ? "The light accepts connections." : "No answer. It may be off, or its IP changed."));
 
-        if (d.Key.Length > 0 && tcp)
+        if (newId != null)
+            steps.Add(new("Home network control", false, "Can't work until the new ID and key are saved."));
+        else if (d.Key.Length > 0 && tcp)
         {
             try
             {

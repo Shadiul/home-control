@@ -97,7 +97,7 @@ public sealed class TuyaLink : IDisposable
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                throw new LedException("The light accepted the connection but didn't answer.");
+                throw new LedException("The light accepted the connection but didn't answer. Its local key may be old: pairing a light again gives it a new one.");
             }
             if (resp.Cmd != TuyaCmd.SessKeyNegResp || resp.Payload.Length < 48)
                 throw new LedException("The light refused the secure connection.");
