@@ -1,14 +1,19 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace HomeControl.Shell;
 
 /// <summary>
-/// "HomeControl.exe --quit": asks the running copy to quit the way its own Quit does, so music sync stops and the
-/// light is put back. The installer uses it before it replaces or removes the app.
+/// "HomeControl.exe --quit": asks the copy running from the same file to quit the way its own Quit does, so music
+/// sync stops and the light is put back. The installer uses it before it replaces or removes the app.
 /// </summary>
 static class QuitSignal
 {
-    // Only this Windows session: another user's copy is theirs.
-    // The demo has its own: "--demo --quit" ends the demo and leaves the real app alone.
-    static string Name => @"Local\HomeControl-Quit-" + Environment.UserName + (HomeControl.Core.AppInfo.Demo ? "-demo" : "");
+    // Only this Windows session, and only the copy started from this same file: updating or removing one copy
+    // mustn't close another, such as a portable one. "--demo --quit" ends the demo and leaves the real app alone.
+    static string Name => @"Local\HomeControl-Quit-" + Environment.UserName + "-"
+        + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(WinIntegration.ExePath.ToLowerInvariant())))[..16]
+        + (HomeControl.Core.AppInfo.Demo ? "-demo" : "");
     static EventWaitHandle? signal;
 
     /// <summary>Calls <paramref name="quit"/> (on any thread) when another copy asks for it.</summary>
