@@ -12,11 +12,12 @@ using Path = Microsoft.UI.Xaml.Shapes.Path;
 namespace HomeControl.Pages;
 
 /// <summary>
-/// Light: a realistic bulb that glows in the light's colour (click it to turn the light on or off) beside a
+/// Lights: a tab per light when there are several. A realistic bulb that glows in the light's colour (click it to turn the light on or off) beside a
 /// controls card lit by the light's colour: White / Colour tiles, thick brightness and warmth sliders, white
-/// presets or colour swatches. Then illustrated scene cards.
+/// presets or colour swatches. Then illustrated scene cards, and any other features the light has. What a light
+/// can't do isn't shown.
 /// </summary>
-public sealed partial class LightPage : Page
+public sealed partial class LightPage : Page, IDevicePage
 {
     // Colour swatches: name and the colour as shown on screen (hue and saturation are sent to the light).
     static readonly (string Name, uint Rgb)[] SwatchColours =
@@ -51,7 +52,10 @@ public sealed partial class LightPage : Page
             "M40 0V8 M30.5 15h19 M30.5 21h19 M35 8.8v18.4 M45 8.8v18.4", "M26 40h3v3h-3z M52 44h3v3h-3z M40 48h3v3h-3z"),
     };
 
-    const string SunIcon = "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4";
+    /// <summary>The features this page draws itself; the rest go under More options.</summary>
+    static readonly string[] Drawn = [Keys.Power, Keys.LightMode, Keys.Brightness, Keys.WhiteTemp, Keys.Colour];
+
+    const string SunIcon = DeviceLook.Sun;
     const string DimSunIcon = "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 5v1M12 18v1M5 12h1M18 12h1";
     const string PaletteIcon = "M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM7.5 11.5h.01M9.5 7.5h.01M14.5 7.5h.01";
 
@@ -84,12 +88,16 @@ public sealed partial class LightPage : Page
         ColorSpectrumShape = ColorSpectrumShape.Box, IsAlphaEnabled = false, IsColorSliderVisible = false,
         IsColorChannelTextInputVisible = false, IsHexInputVisible = true,
     };
-    readonly List<(Button Button, Border Ring, Scene Scene)> sceneButtons = [];
+    readonly List<(Button Button, Border Ring, LightScene Scene)> sceneButtons = [];
     SwatchTile? customTile;
     bool syncing;
     int lastH = 30, lastS = 100;
 
-    static LightSession Session => App.Instance!.Session;
+    static DeviceHub Hub => App.Instance!.Devices;
+    static MusicSync Music => App.Instance!.Sync;
+
+    /// <summary>The light being shown, or null when there are none.</summary>
+    DeviceSession? Device => Tabs.Current;
 
     public LightPage()
     {
@@ -117,14 +125,28 @@ public sealed partial class LightPage : Page
         foreach (var (name, temp) in Whites) WhiteGrid.Children.Add(BuildWhiteTile(name, temp));
         foreach (var (name, rgb) in SwatchColours) SwatchGrid.Children.Add(SwatchButton(name, rgb));
         SwatchGrid.Children.Add(CustomButton());
-        foreach (var scene in LightSession.Scenes) SceneGrid.Children.Add(SceneButton(scene));
+        foreach (var scene in LightScenes.All) SceneGrid.Children.Add(SceneButton(scene));
         syncing = false;
 
-        Session.Changed += Sync;
-        Session.MusicChanged += Sync;
+        Tabs.Changed += () =>
+        {
+            (lastH, lastS) = (30, 100);
+            Sync();
+        };
+        Hub.ListChanged += BuildTabs;
+        Hub.Changed += Sync;
+        Music.Changed += Sync;
         ActualThemeChanged += (_, _) => Sync();
         Loaded += (_, _) => Sync();
+        BuildTabs();
     }
+
+    void BuildTabs() => Tabs.Build(Hub.Of(Kinds.Light));
+
+    /// <summary>Shows a specific light (from Home or the tray menu, for example).</summary>
+    public void Select(DeviceSession device) => Tabs.Select(device);
+
+    void Send(LightCommand command) => Device?.Set(command);
 
     public static Color ToColor((byte R, byte G, byte B) c) => Color.FromArgb(255, c.R, c.G, c.B);
 
@@ -204,7 +226,7 @@ public sealed partial class LightPage : Page
         };
         AutomationProperties.SetName(button, $"{name} white");
         ToolTipService.SetToolTip(button, $"{name} white");
-        button.Click += (_, _) => Session.Submit(LightCommand.White(CurrentLevel(), temp));
+        button.Click += (_, _) => Send(LightCommand.White(CurrentLevel(), temp));
         whiteTiles.Add(new WhiteTile { Button = button, Face = face, Glow = glow, Name = label, Temp = temp });
         return button;
     }
@@ -219,7 +241,7 @@ public sealed partial class LightPage : Page
         {
             lastH = hue;
             lastS = sat;
-            Session.Submit(LightCommand.Colour(hue, sat, CurrentLevel()));
+            Send(LightCommand.Colour(hue, sat, CurrentLevel()));
         };
         swatchButtons.Add((tile, name, hue, sat));
         return tile;
@@ -237,7 +259,7 @@ public sealed partial class LightPage : Page
         return tile;
     }
 
-    UIElement SceneButton(Scene scene)
+    UIElement SceneButton(LightScene scene)
     {
         var (colourHex, roomHex, light, soft, fill, line, accent) = SceneArt.TryGetValue(scene.Name, out var a)
             ? a : (0xFFFFFFu, 0x333333u, "", "", "", "", "");
@@ -300,7 +322,7 @@ public sealed partial class LightPage : Page
         AutomationProperties.SetName(button, $"{scene.Name}: {detail}");
         button.PointerEntered += (_, _) => hover.Opacity = 1;
         button.PointerExited += (_, _) => hover.Opacity = 0;
-        button.Click += (_, _) => Session.Submit(scene.Command);
+        button.Click += (_, _) => Send(scene.Command);
         sceneButtons.Add((button, ring, scene));
         return button;
     }
@@ -313,30 +335,28 @@ public sealed partial class LightPage : Page
 
     void Sync()
     {
+        if (Device is not { } device) return;
         syncing = true;
         try
         {
             var p = Palette.For(this);
-            string name = Session.Name;
-            string kind = Session.StatusKind;
-            var st = Session.Shown;
-            StatusDot.Fill = Palette.B(kind switch
-            {
-                "ok" => p.Dark ? Paint.Hex(0x6CCB5F) : Paint.Hex(0x0F7B0F),
-                "error" => p.Dark ? Paint.Hex(0xFF99A4) : Paint.Hex(0xC42B1C),
-                "busy" => p.Dark ? Paint.Hex(0xFCE100) : Paint.Hex(0x9D5D00),
-                _ => p.Text3,
-            });
+            string name = device.Name;
+            string kind = device.StatusKind;
+            var st = device.Light;
+            PageTitle.Text = Hub.Of(Kinds.Light).Count() > 1 ? "Lights" : "Light";
+            StatusDot.Fill = Palette.B(DeviceLook.Status(kind, p));
             StatusText.Text = kind == "ok" && st != null
-                ? $"{name} · {(st.Via == "cloud" ? "Tuya Cloud" : "Home network")}"
-                : kind == "error" ? $"{name} · not connected" : Session.StatusText;
+                ? $"{name} · {(st.Via == DeviceState.Cloud ? device.Driver.Name + " Cloud" : "Home network")}"
+                : kind == "error" ? $"{name} · not connected" : device.StatusText;
             ErrorBar.IsOpen = kind == "error";
-            ErrorBar.Message = Session.StatusText;
+            ErrorBar.Message = device.StatusText;
             ErrorBar.Visibility = ErrorBar.IsOpen ? Visibility.Visible : Visibility.Collapsed;
             SetupBar.IsOpen = kind == "setup";
+            SetupBar.Message = device.StatusText;
             SetupBar.Visibility = SetupBar.IsOpen ? Visibility.Visible : Visibility.Collapsed;
 
             bool known = st != null, on = st?.On == true, colour = st?.IsColour == true;
+            bool dims = device.Has(Keys.Brightness), hasColour = device.Has(Keys.Colour), hasTemp = device.Has(Keys.WhiteTemp), hasWhite = device.Features.HasWhite();
             PowerSwitch.IsEnabled = known;
             PowerSwitch.IsOn = on;
             VisualStateManager.GoToState(PowerSwitch, on ? "On" : "Off", false); // after a theme change it can keep showing the old state
@@ -348,9 +368,9 @@ public sealed partial class LightPage : Page
             bulb.Show(on, lightColour, level / 100.0);
             string shade = st == null ? "" : colour ? ColourName(st) : WhiteName(st.Temp);
             Headline.Text = st == null ? (kind == "busy" ? "Connecting…" : "Unknown")
-                : Session.MusicRunning ? "Music sync is running"
-                : on ? $"{shade} · {level}%" : "Off";
-            AutomationProperties.SetName(bulb, on ? $"Light bulb glowing {shade.ToLowerInvariant()} at {level}%" : "Light bulb, off");
+                : MusicHere ? "Music sync is running"
+                : !on ? "Off" : !dims ? "On" : $"{shade} · {level}%";
+            AutomationProperties.SetName(bulb, !on ? "Light bulb, off" : dims ? $"Light bulb glowing {shade.ToLowerInvariant()} at {level}%" : "Light bulb, on");
 
             // Dim backdrop so the glow reads; when off, a plain neutral surface.
             Stage.Background = Palette.B(on ? (p.Dark ? Paint.Hex(0x1A1A1C) : Paint.Hex(0x2A2A2D)) : (p.Dark ? Paint.Hex(0x323232) : Paint.Hex(0xE9E9E9)));
@@ -365,9 +385,12 @@ public sealed partial class LightPage : Page
             // Mode tiles
             ShowModeTile(whiteTile, known && !colour, p);
             ShowModeTile(colourTile, known && colour, p);
-            colourTile.Button.Visibility = st?.HasColour == false ? Visibility.Collapsed : Visibility.Visible;
-            WhitePanel.Visibility = colour || st?.HasTemp == false ? Visibility.Collapsed : Visibility.Visible;
-            ColourPanel.Visibility = colour ? Visibility.Visible : Visibility.Collapsed;
+            // Only what this light can do: no tiles when there's nothing to choose between.
+            ModeTiles.Visibility = Show(hasColour && hasWhite);
+            BrightnessPanel.Visibility = Show(dims);
+            WhitePanel.Visibility = Show(hasTemp && !colour);
+            ColourPanel.Visibility = Show(hasColour && (colour || !hasWhite));
+            SwitchOnlyText.Visibility = Show(!dims && !hasColour && !hasTemp);
             if (st != null)
             {
                 if (!brightness.IsDragging) brightness.Value = Math.Max(1, level);
@@ -419,21 +442,29 @@ public sealed partial class LightPage : Page
             ColourNameText.Text = st != null && colour ? ColourName(st) : "";
 
             // Scenes: the one the light matches gets a ring.
+            var offered = LightScenes.For(device.Features);
+            ScenePanel.Visibility = Show(offered.Count > 0);
             foreach (var (button, ring, scene) in sceneButtons)
             {
-                var c = scene.Command;
-                bool active = on && st != null && (c.Kind == CommandKind.White
-                    ? !colour && st.Brightness == c.Brightness && st.Temp == c.Temp
-                    : colour && st.H == c.H && st.S == c.S && st.V == c.V);
+                bool active = scene.Matches(st);
+                button.Visibility = Show(offered.Contains(scene));
                 ring.BorderBrush = Palette.B(active ? p.Accent : Paint.Hex(0, 0));
                 AutomationProperties.SetItemStatus(button, active ? "Active" : "");
             }
+
+            More.Show(device, device.Features.Where(f => !Drawn.Contains(f.Key)).ToList(), p);
+            MorePanel.Visibility = Show(!More.IsEmpty);
         }
         finally
         {
             syncing = false;
         }
     }
+
+    static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Music sync is running on the light being shown.</summary>
+    bool MusicHere => Music.Running && Music.Light == Device;
 
     static bool Picked(LightState st, int h, int s) => Math.Min(Math.Abs(h - st.H), 360 - Math.Abs(h - st.H)) <= 4 && Math.Abs(s - st.S) <= 6;
 
@@ -459,33 +490,33 @@ public sealed partial class LightPage : Page
 
     void Preview_Click(object sender, RoutedEventArgs e)
     {
-        if (Session.Shown != null) Session.TogglePower();
+        if (Device?.Shown != null) Device.TogglePower();
     }
 
     void Power_Toggled(object sender, RoutedEventArgs e)
     {
         // Only when it differs from the light: the switch can report a change made by Sync a moment later.
-        if (!syncing && Session.Shown is { } st && PowerSwitch.IsOn != st.On) Session.Submit(LightCommand.Power(PowerSwitch.IsOn));
+        if (!syncing && Device?.Shown is { } st && PowerSwitch.IsOn != st.On) Device.Set(Keys.Power, PowerSwitch.IsOn);
     }
 
     void White_Click(object sender, RoutedEventArgs e) =>
-        Session.Submit(LightCommand.White(CurrentLevel(), (int)warmth.Value));
+        Send(LightCommand.White(CurrentLevel(), (int)warmth.Value));
 
     void Colour_Click(object sender, RoutedEventArgs e) =>
-        Session.Submit(LightCommand.Colour(lastH, lastS, CurrentLevel()));
+        Send(LightCommand.Colour(lastH, lastS, CurrentLevel()));
 
     void Brightness_Changed()
     {
         if (syncing) return;
-        var st = Session.Shown;
-        Session.Submit(st?.IsColour == true
+        var st = Device?.Light;
+        Send(st?.IsColour == true
             ? LightCommand.Colour(lastH, lastS, CurrentLevel())
             : LightCommand.White(CurrentLevel(), (int)warmth.Value));
     }
 
     void Temp_Changed()
     {
-        if (!syncing) Session.Submit(LightCommand.White(CurrentLevel(), (int)warmth.Value));
+        if (!syncing) Send(LightCommand.White(CurrentLevel(), (int)warmth.Value));
     }
 
     void PickerFlyout_Opening(object? sender, object e)
@@ -501,12 +532,12 @@ public sealed partial class LightPage : Page
         var (h, s, _) = ColorMath.RgbToHsv(args.NewColor.R, args.NewColor.G, args.NewColor.B);
         lastH = (int)Math.Round(h) % 360;
         lastS = (int)Math.Round(s * 100);
-        Session.Submit(LightCommand.Colour(lastH, lastS, CurrentLevel()));
+        Send(LightCommand.Colour(lastH, lastS, CurrentLevel()));
     }
 
     void Retry_Click(object sender, RoutedEventArgs e)
     {
-        Session.Reconnect();
+        Device?.Reconnect();
     }
 
     void OpenSettings_Click(object sender, RoutedEventArgs e) => App.Instance!.Window.ShowPage("settings");

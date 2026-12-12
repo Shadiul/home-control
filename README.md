@@ -2,12 +2,12 @@
 
 Control a Tuya (Smart Life) Wi-Fi light and Gree air conditioners from Windows, over your home network.
 
-**Home Control 2.6** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
+**Home Control 2.7** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
 same UI framework Windows 11's own apps use. It talks to the devices directly: the light's encrypted local protocol
 (Tuya 3.5), the Tuya Cloud API (optional), the Gree air conditioner protocol and music analysis are all in C#.
 Nothing else needs to be installed, and no server or account is needed for the air conditioners.
 
-![Home: the time of day, scenes, and a card for the light and each air conditioner](docs/screenshots/home.png)
+![Home: the time of day, scenes, and a card for each device](docs/screenshots/home.png)
 
 | Light | Climate |
 | --- | --- |
@@ -32,26 +32,32 @@ anyway**. Needs Windows 10 (2004) or later, x64.
 
 Run `HomeControl.exe --demo` to try it with a sample light and two air conditioners. They're simulated in memory:
 nothing is sent over the network, your settings aren't read or changed, and changes last until you close it. It can
-run beside the normal app.
+run beside the normal app. Add `--devices many` for a home with ten devices, including lights without colour, another
+make of air conditioner, a plug and a sensor, or `--devices none` for an empty one.
 
 ## Using it
 
-Pages are along the top: **Home**, **Light**, **Climate**, **Music sync**, and Settings (the gear on the right).
+The screens are made from your devices: pages, cards, tabs and menus appear for what you have, and each device shows
+only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**), **Climate**, **Other devices**,
+**Music sync**, and Settings (the gear on the right).
 
-- **Home:** a banner with the time of day and a drawing of the house: its window glows with the light, and the
-  AC blows air while any unit runs. It also shows the room temperatures and how many devices are connected.
+- **Home:** a banner with the time of day and a drawing of the house: its window glows with the brightest light, and
+  the AC blows air while any unit runs. It also shows the room temperatures and how many devices are connected.
   - **Scenes** set everything at once: **Cool down** (ACs to 24 °C with Turbo), **Movie** (light dim blue,
-    running ACs on Quiet), **Sleep** (night light, ACs on Sleep at 27 °C) and **All off**.
-  - **Device cards:** each one is a dark scene lit by its device. The light card has a bulb in the light's colour
+    running ACs on Quiet), **Sleep** (night light, ACs on Sleep at 27 °C) and **All off**. They reach every light and
+    air conditioner, and leave other devices alone, since a plug may be running a fridge.
+  - **Device cards:** each one is a dark scene lit by its device. A light's card has a bulb in the light's colour
     and two fill sliders: **Brightness** (amber) and **Warmth** (on a warm-to-cool track, which also tints the
     bulb, the card and the house window). Each air conditioner card shows the unit, with air flowing while it
-    runs and a ring dial for the target temperature. The music sync card has a speaker and a play/stop button
+    runs and a ring dial for the target temperature. Any other device shows what it measures, and a slider for the
+    main thing you can set. The music sync card has a speaker and a play/stop button
     on a soft violet glow that breathes while sync runs. **Open ›** goes to the device's page.
 - **Colour swatches** look the same everywhere: a soft rounded tile holding a round swatch; the picked one gets a
   ring and a glow in its own colour.
 - **Fill sliders** (Home, Music sync and the quick panel): the whole rounded pill is the slider. Drag or click
   anywhere on it, or use the arrow keys.
-- **Light:** the light's name and connection under the title, and the power switch on the right.
+- **Light:** the light's name and connection under the title, and the power switch on the right. With several lights,
+  there's a tab for each, with **Rename** beside them.
   - **Preview:** a realistic bulb that glows in the light's colour, brighter and wider the higher the brightness.
     Click it to turn the light on or off. It's as tall as the controls beside it.
   - **Controls**, in one card lit by the light's colour: **White** and **Colour** tiles, a thick brightness slider
@@ -59,6 +65,7 @@ Pages are along the top: **Home**, **Light**, **Climate**, **Music sync**, and S
     Neutral, Daylight, Cool), or 12 colour swatches and a **Custom** rainbow swatch that opens a colour picker.
   - **Scenes:** illustrated cards (Bright, Reading, Relax, Night, Movie, Party), each a small room lit the way the
     scene lights it. The one the light currently matches is outlined.
+  - **More options:** anything else the light can do, such as effects.
 
   Changes made elsewhere, such as in the Smart Life phone app, show up straight away: the light reports them.
 - **Music sync:** the light reacts to whatever the PC plays. **Start** (a violet button) / **Stop** is beside the title.
@@ -71,6 +78,7 @@ Pages are along the top: **Home**, **Light**, **Climate**, **Music sync**, and S
     - **Spectrum:** bass shows red, mids green, treble blue.
     - **Beat:** a new colour and a flash on every beat.
     - **Party:** colours spin with the energy.
+  - **Light:** which one follows the music, when you have several that can.
   - It only works over the home network. **Stop** puts the light back how it was; changing the light on the
     Light page also stops it.
 - **Climate:** one tab per air conditioner, with **Rename** beside the tabs.
@@ -92,19 +100,22 @@ Pages are along the top: **Home**, **Light**, **Climate**, **Music sync**, and S
     off, and Turbo only works in Cool and Heat.
 
   Changes show at once and are confirmed by reading the unit back; the page refreshes every 20 seconds, so
-  changes from the remote show up too.
+  changes from the remote show up too. Units with other modes, speeds or temperatures show theirs instead.
+- **Other devices:** a tab per device that's neither a light nor an air conditioner, with a switch, slider, list or
+  reading for each thing it can do.
 - **Settings:**
-  - **Devices:** a row per device with its address and whether it's connected. Open the light's row for its
-    ID, IP, protocol version and local key; open an air conditioner's row to rename or remove it.
-    **Check connections** tests each way of reaching the light and fixes its IP address if it moved.
+  - **Devices:** a row per device with its address and whether it's connected. Open a row to rename or remove the
+    device, and for a Tuya light's ID, IP, protocol version and local key.
+    **Check connections** tests each way of reaching your lights and fixes their IP addresses if they moved.
     **Find devices** looks for Gree air conditioners, pairs with new ones and updates addresses that changed.
-  - **Connection:** you choose how the app reaches the light: **Home network only** (the default), **Automatic**
+    **Add a Tuya light** adds one, or another one, from its details.
+  - **Connection:** you choose how the app reaches Tuya lights: **Home network only** (the default), **Automatic**
     (home network first, Tuya Cloud when that fails) or **Tuya Cloud only**. Below it are the Tuya details, with
     **Save and get local key**.
   - **App:** theme, "Keep running next to the clock" and "Start with Windows".
   - **About:** the version, and a button to open the settings folder.
 - **Notification area icon:** click to open the **quick panel** just above the taskbar. It has a tab per device
-  (the light, each air conditioner, music sync), each with a picture of the device lit by its state, its name
+  and one for music sync, each with a picture of the device lit by its state, its name
   and status, and a big power button. Below it, on a soft wash of the device's colour:
   - **Light:** brightness and warmth sliders, 8 colours and 6 scenes.
   - **Air conditioners:** the target temperature with big − and +, the fan slider with **Auto**, mode tiles in
@@ -113,8 +124,9 @@ Pages are along the top: **Home**, **Light**, **Climate**, **Music sync**, and S
     speaker glows while sync runs.
 
   The footer says whether every device is connected and has buttons to open the app or Settings. The panel
-  closes when you click anywhere else. Right-click the icon for a menu: on/off, scenes, music sync, a menu per
-  air conditioner (on/off, "Cool to 24 °C", More settings) and Quit.
+  closes when you click anywhere else. Right-click the icon for a menu: the light's on/off and scenes, music sync, a
+  menu per device (on/off, "Cool to 24 °C" for air conditioners, More settings) and Quit. With several lights, each has
+  its own menu too.
 - Only one copy runs at a time; opening it again brings the window forward.
 
 Uninstall from **Settings > Apps > Installed apps > Home Control**. Your settings are kept.
@@ -185,7 +197,7 @@ the settings folder itself too, if it finds only the old one.
   - `Music/`: WASAPI audio capture (NAudio), FFT analysis and beat detection, and the streaming engine.
   - `Pages/`: the Light, Music sync, Air conditioners and Settings pages (XAML). `AirflowIcons.cs` holds the
     airflow arrows, drawn by a small script as filled shapes so they take the button's text colour.
-  - `MainWindow`, `App`, `LightSession.cs` and `AcHub.cs` (the engine's devices, as the pages use them), and `Shell/` (tray icon, startup, uninstall).
+  - `MainWindow`, `App`, `MusicSync.cs` (which light follows the music) and `Shell/` (tray icon, startup, uninstall).
   - Libraries: Windows App SDK 1.8, CommunityToolkit SettingsControls (Windows Settings-style cards),
     H.NotifyIcon (tray icon), NAudio.Wasapi (audio capture).
 - `tests/`: tests for the engine, settings and protocols. `dotnet test tests` runs them, with no devices needed.

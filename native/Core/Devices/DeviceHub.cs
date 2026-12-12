@@ -18,6 +18,9 @@ public sealed class DeviceHub : IDisposable
     /// <summary>A device was added, removed or renamed (UI thread).</summary>
     public event Action? ListChanged;
 
+    /// <summary>Any device's state or connection changed (UI thread).</summary>
+    public event Action? Changed;
+
     /// <param name="post">Runs an action on the UI thread.</param>
     public DeviceHub(AppConfig config, IReadOnlyList<IDeviceDriver> drivers, Action<Action> post, Action<string> log)
     {
@@ -41,6 +44,7 @@ public sealed class DeviceHub : IDisposable
         }
         var session = new DeviceSession(record, driver, post);
         session.Link.SettingsChanged += () => post(Save);
+        session.Changed += () => Changed?.Invoke();
         sessions.Add(session);
         if (started) session.Start();
         return session;
@@ -100,7 +104,31 @@ public sealed class DeviceHub : IDisposable
 
     /// <param name="NeedDetails">Found, but the user has to provide something first.</param>
     public sealed record FindResult(List<DeviceSession> Added, List<DeviceSession> Moved,
-                                    List<FoundDevice> Failed, List<FoundDevice> NeedDetails);
+                                    List<FoundDevice> Failed, List<FoundDevice> NeedDetails)
+    {
+        /// <summary>The result as a sentence or two for the user.</summary>
+        public string Describe(DeviceHub hub)
+        {
+            static string Count(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";
+            var parts = new List<string>();
+            foreach (var kind in Added.GroupBy(s => s.Kind))
+                parts.Add("Added " + kind.Key switch
+                {
+                    Kinds.Light => Count(kind.Count(), "light", "lights"),
+                    Kinds.Climate => Count(kind.Count(), "air conditioner", "air conditioners"),
+                    _ => Count(kind.Count(), "device", "devices"),
+                } + ".");
+            if (Moved.Count > 0) parts.Add($"Updated {Count(Moved.Count, "address", "addresses")}.");
+            if (Failed.Count > 0) parts.Add($"Couldn't pair with {string.Join(", ", Failed.Select(f => f.Address))}.");
+            if (parts.Count == 0)
+                parts.Add(hub.Sessions.Count == 0 && NeedDetails.Count == 0
+                    ? "No devices answered. Check they're on the same network as this PC."
+                    : "Nothing new to add.");
+            foreach (var f in NeedDetails)
+                parts.Add($"Also heard a {hub.Drivers.First(d => d.Id == f.Driver).Name} device at {f.Address} that needs {f.Needs} first. Its device ID is {f.HardwareId}.");
+            return string.Join(" ", parts);
+        }
+    }
 
     /// <summary>
     /// Searches the home network with every driver: adds new devices that need nothing from the user, and

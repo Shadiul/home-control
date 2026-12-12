@@ -20,7 +20,7 @@ public static class LightMap
         var colour = s.Colour(Keys.Colour);
         return new LightState
         {
-            On = s.On, Mode = s.Text(Keys.LightMode) ?? "white", Brightness = level, V = level,
+            On = s.On, Mode = s.Text(Keys.LightMode) ?? (colour != null && !s.Has(Keys.WhiteTemp) ? "colour" : "white"), Brightness = level, V = level,
             Temp = s.Int(Keys.WhiteTemp) ?? 50, HasTemp = s.Has(Keys.WhiteTemp),
             H = colour?.H ?? 0, S = colour?.S ?? 100, HasColour = colour != null, Via = s.Via,
         };
@@ -38,6 +38,10 @@ public static class LightMap
             [Keys.Power] = true, [Keys.LightMode] = "colour", [Keys.Brightness] = c.V, [Keys.Colour] = new HueSat(c.H, c.S),
         },
     };
+
+    /// <summary>The command as a light with these features can follow it: without colour, it's a warm white as bright.</summary>
+    public static Dictionary<string, object> ToChanges(LightCommand c, IReadOnlyList<Feature> features) =>
+        features.Fit(ToChanges(c.Kind == CommandKind.Colour && !features.Has(Keys.Colour) ? LightCommand.White(c.V, 0) : c));
 
     /// <summary>
     /// One command that makes the changes, for lights that set white or colour as a whole: what isn't being

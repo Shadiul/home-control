@@ -17,7 +17,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="Light" Style="{StaticResource TitleTextBlockStyle}" />
+                        <TextBlock x:Name="PageTitle" Text="Light" Style="{StaticResource TitleTextBlockStyle}" />
                         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
                             <Ellipse x:Name="StatusDot" Width="8" Height="8" VerticalAlignment="Center" />
                             <TextBlock x:Name="StatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -31,13 +31,15 @@
                     </StackPanel>
                 </Grid>
 
+                <!-- One tab per light, when there are several -->
+                <c:DeviceTabs x:Name="Tabs" HideWhenSingle="True" Margin="-4,-8,0,-4" />
+
                 <InfoBar x:Name="ErrorBar" Severity="Error" Title="Can't reach the light" IsClosable="True" Visibility="Collapsed">
                     <InfoBar.ActionButton>
                         <Button Content="Try again" Click="Retry_Click" />
                     </InfoBar.ActionButton>
                 </InfoBar>
-                <InfoBar x:Name="SetupBar" Severity="Informational" Title="Connect your light" IsClosable="False" Visibility="Collapsed"
-                         Message="Add your light's details in Settings to control it from this PC.">
+                <InfoBar x:Name="SetupBar" Severity="Informational" Title="Finish setting up this light" IsClosable="False" Visibility="Collapsed">
                     <InfoBar.ActionButton>
                         <Button Content="Open Settings" Click="OpenSettings_Click" />
                     </InfoBar.ActionButton>
@@ -100,7 +102,7 @@
                                 </Grid>
 
                                 <!-- Brightness: a thick track that fills in the light's colour, dim and bright suns at its ends -->
-                                <StackPanel Grid.Row="2" Spacing="6">
+                                <StackPanel x:Name="BrightnessPanel" Grid.Row="2" Spacing="6">
                                     <Grid>
                                         <TextBlock Text="Brightness" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         <Border x:Name="BrightnessPill" HorizontalAlignment="Right" MinWidth="44" Padding="8,3" CornerRadius="10">
@@ -142,15 +144,26 @@
                                     </Grid>
                                     <c:AdaptiveGrid x:Name="SwatchGrid" MinItemWidth="1" MaxColumns="7" ColumnSpacing="6" RowSpacing="6" AutomationProperties.Name="Colours" />
                                 </StackPanel>
+
+                                <!-- A light that only switches has nothing else to set -->
+                                <TextBlock x:Name="SwitchOnlyText" Text="This light turns on and off, and has nothing else to set." Grid.Row="2"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </Grid>
                         </Grid>
                     </Border>
                 </Grid>
 
                 <!-- Scenes: each card shows a room lit the way the scene lights it -->
-                <StackPanel Spacing="8">
+                <StackPanel x:Name="ScenePanel" Spacing="8">
                     <TextBlock Text="Scenes" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <c:AdaptiveGrid x:Name="SceneGrid" MinItemWidth="150" ColumnSpacing="10" RowSpacing="10" />
+                </StackPanel>
+
+                <!-- Whatever else this light can do -->
+                <StackPanel x:Name="MorePanel" Spacing="8" Visibility="Collapsed">
+                    <TextBlock Text="More options" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <c:FeatureCards x:Name="More" />
                 </StackPanel>
             </StackPanel>
         </Grid>

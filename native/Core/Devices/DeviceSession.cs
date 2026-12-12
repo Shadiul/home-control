@@ -17,6 +17,13 @@ public sealed class DeviceSession : IDisposable
     public IDeviceDriver Driver { get; }
     public IDeviceLink Link { get; }
 
+    public string Id => Record.Id;
+    public string Kind => Record.Kind;
+    /// <summary>Its name, or what it is when it has none.</summary>
+    public string Name => Record.DisplayName;
+    public IReadOnlyList<Feature> Features => Link.Features;
+    public bool Has(string key) => Features.Has(key);
+
     public DeviceState? Confirmed { get; private set; }
     public DeviceState? Shown { get; private set; }
     /// <summary>ok | busy | error | setup</summary>
@@ -29,6 +36,15 @@ public sealed class DeviceSession : IDisposable
 
     /// <summary>The state or connection status changed (UI thread).</summary>
     public event Action? Changed;
+
+    /// <summary>The user is about to change it from this app (UI thread).</summary>
+    public event Action? Changing;
+
+    /// <summary><see cref="Shown"/> as a light, or null until it's known.</summary>
+    public LightState? Light => Shown is { } st ? LightMap.FromDevice(st) : null;
+
+    /// <summary><see cref="Shown"/> as an air conditioner, or null until it's known.</summary>
+    public ClimateState? Climate => Shown is { } st ? new ClimateState(st) : null;
 
     /// <param name="post">Runs an action on the UI thread.</param>
     public DeviceSession(DeviceRecord record, IDeviceDriver driver, Action<Action> post)
@@ -89,15 +105,29 @@ public sealed class DeviceSession : IDisposable
         Changed?.Invoke();
     }
 
-    /// <summary>Makes changes: they show at once and are sent in the background.</summary>
-    public void Set(IReadOnlyDictionary<string, object> changes)
+    /// <summary>
+    /// Makes changes: they show at once and are sent in the background. What the device can't do is left out
+    /// (see <see cref="FeatureList.Fit"/>).
+    /// </summary>
+    public void Set(IReadOnlyDictionary<string, object> wanted)
     {
         if (disposed) return;
+        var changes = Features.Fit(wanted);
+        if (changes.Count == 0) return;
+        Changing?.Invoke();
         Shown = (Shown ?? Confirmed ?? new DeviceState(new Dictionary<string, object>())).With(changes);
         foreach (var (k, v) in changes) pending[k] = v;
         Changed?.Invoke();
         if (!pumping) _ = PumpAsync();
     }
+
+    public void Set(string key, object value) => Set(new Dictionary<string, object> { [key] = value });
+
+    public void Set(LightCommand command) => Set(LightMap.ToChanges(command, Features));
+
+    public void Toggle(string key) => Set(key, Shown?.Bool(key) != true);
+
+    public void TogglePower() => Toggle(Keys.Power);
 
     /// <summary>Connects again with the device's current settings.</summary>
     public void Reconnect()

@@ -282,7 +282,7 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
         if (string.IsNullOrEmpty(info.LocalKey))
             throw new LedException("Tuya Cloud didn't return a local key for this light.");
         Device.Key = info.LocalKey;
-        if (!string.IsNullOrEmpty(info.Name)) Device.Name = info.Name;
+        if (Device.Name.Length == 0) Device.Name = info.Name; // keep a name the user gave it
         SettingsChanged?.Invoke();
         Reset();
         return info.Name;
@@ -317,7 +317,7 @@ public sealed class TuyaLight : IDeviceLink, ILiveColour, IConnectionCheck
             steps.Add(new("Found the light on your network", true, $"It announces itself at {found.Ip}."));
         else if (newId != null)
             steps.Add(new("The light has a new device ID", false,
-                          $"It was probably paired again, which also changes its local key. Save the new ID in the light's row: {newId}. Then click \"Save and get local key\"."));
+                          $"It was probably paired again, which also changes its local key. Save the new ID in the light's row in Settings: {newId}. Then click \"Save and get local key\"."));
         else
             steps.Add(new("Light's network announcements", null, "Not heard (normal on some routers)."));
 

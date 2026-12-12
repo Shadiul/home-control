@@ -1,4 +1,3 @@
-using System.Net;
 using CommunityToolkit.WinUI.Controls;
 using HomeControl.Art;
 using HomeControl.Controls;
@@ -6,6 +5,7 @@ using HomeControl.Core;
 using HomeControl.Shell;
 using Microsoft.UI.Xaml.Shapes;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
@@ -14,15 +14,12 @@ namespace HomeControl.Pages;
 
 public sealed partial class SettingsPage : Page
 {
-    const string SnowflakeData = "F1 M8.62,8 L8.62,0.8 L7.38,0.8 L7.38,8 Z M8.4,3.22 L6.41,1.55 L5.61,2.51 L7.6,4.18 Z M8.4,4.18 L10.39,2.51 L9.59,1.55 L7.6,3.22 Z M8.31,8.54 L14.55,4.94 L13.92,3.86 L7.69,7.46 Z M12.34,5.96 L12.79,3.4 L11.56,3.18 L11.11,5.74 Z M11.51,6.44 L13.95,7.33 L14.38,6.15 L11.94,5.26 Z M7.69,8.54 L13.92,12.14 L14.55,11.06 L8.31,7.46 Z M11.94,10.74 L14.38,9.85 L13.95,8.67 L11.51,9.56 Z M11.11,10.26 L11.56,12.82 L12.79,12.6 L12.34,10.04 Z M7.38,8 L7.38,15.2 L8.62,15.2 L8.62,8 Z M7.6,12.78 L9.59,14.45 L10.39,13.49 L8.4,11.82 Z M7.6,11.82 L5.61,13.49 L6.41,14.45 L8.4,12.78 Z M7.69,7.46 L1.45,11.06 L2.08,12.14 L8.31,8.54 Z M3.66,10.04 L3.21,12.6 L4.44,12.82 L4.89,10.26 Z M4.49,9.56 L2.05,8.67 L1.62,9.85 L4.06,10.74 Z M8.31,7.46 L2.08,3.86 L1.45,4.94 L7.69,8.54 Z M4.06,5.26 L1.62,6.15 L2.05,7.33 L4.49,6.44 Z M4.89,5.74 L4.44,3.18 L3.21,3.4 L3.66,5.96 Z";
-
     bool syncing;
-    readonly List<(AcUnit Unit, SettingsExpander Row, Ellipse Dot, TextBlock Status)> acRows = [];
+    readonly List<(DeviceSession Device, SettingsExpander Row, Ellipse Dot, TextBlock Status)> rows = [];
 
     static App A => App.Instance!;
 
-    /// <summary>The light's saved details, or null before one is set up.</summary>
-    static TuyaDetails? Light => A.Session.Device?.Record is { Driver: TuyaDriver.DriverId } r ? new TuyaDetails(r) : null;
+    static IEnumerable<DeviceSession> TuyaDevices => A.Devices.Sessions.Where(d => d.Record.Driver == TuyaDriver.DriverId);
 
     public SettingsPage()
     {
@@ -37,9 +34,8 @@ public sealed partial class SettingsPage : Page
         ConfigCard.Description = AppInfo.ConfigPath;
         Notice.Closed += (_, _) => Notice.Visibility = Visibility.Collapsed;
         Loaded += (_, _) => Load();
-        A.Acs.ListChanged += LoadAcs;
-        A.Acs.Changed += UpdateStatus;
-        A.Session.Changed += UpdateStatus;
+        A.Devices.ListChanged += LoadDevices;
+        A.Devices.Changed += UpdateStatus;
         ActualThemeChanged += (_, _) => UpdateStatus();
         Load();
     }
@@ -55,15 +51,6 @@ public sealed partial class SettingsPage : Page
         var c = A.Config;
         Select(ConnBox, c.Connection);
 
-        var light = Light;
-        string version = light?.Version ?? "3.5";
-        DeviceId.Text = light?.Id ?? "";
-        DeviceIp.Text = light?.Ip ?? "";
-        if (!DeviceVersion.Items.Contains(version)) DeviceVersion.Items.Add(version);
-        DeviceVersion.SelectedItem = version;
-        DeviceKey.Password = "";
-        DeviceKey.PlaceholderText = light?.Key.Length > 0 ? "Saved. Leave blank to keep it." : "Not set";
-        DeviceExpander.Header = A.Session.Name;
         ShowConnection();
 
         Select(CloudRegion, c.Cloud.Region);
@@ -77,7 +64,7 @@ public sealed partial class SettingsPage : Page
         StartupToggle.IsOn = !AppInfo.Demo && WinIntegration.StartupEnabled;
         StartupToggle.IsEnabled = !AppInfo.Demo;
         syncing = false;
-        LoadAcs();
+        LoadDevices();
     }
 
     /// <summary>Describes the chosen connection, and what the Tuya Cloud account is for with it.</summary>
@@ -88,109 +75,216 @@ public sealed partial class SettingsPage : Page
         bool local = c.Connection == "local";
         ConnCard.Description = c.Connection switch
         {
-            "local" => "Directly over your Wi-Fi. Tuya Cloud is never used to control the light.",
+            "local" => "Directly over your Wi-Fi. Tuya Cloud is never used to control them.",
             "cloud" => "Over the internet, through Tuya Cloud. Music sync still uses the home network.",
             _ => "Your Wi-Fi first, and Tuya Cloud when that fails",
         };
-        DeviceExpander.Description = (Light?.Ip.Length > 0 ? $"Tuya · {Light.Ip} · " : "Tuya · no address yet · ")
-                                     + (Light?.Key.Length > 0 ? "local key saved" : "no local key")
-                                     + (cloud && c.Connection == "auto" ? " · cloud backup on" : "");
 
         // Tuya only gives out the local key through its cloud, so home network users need this once.
         string region = TuyaCloud.Regions.FirstOrDefault(r => r.Item1 == c.Cloud.Region).Item2 ?? c.Cloud.Region;
         string saved = $"{region} data centre · Access ID and secret saved";
-        CloudExpander.Header = local ? "Get the light's local key" : "Tuya Cloud account";
+        CloudExpander.Header = local ? "Get a light's local key" : "Tuya Cloud account";
         CloudExpander.Description = local
-            ? "Contacts Tuya only when you click the button. Needed once, and again if you pair the light again."
-            : cloud ? saved : "Not set up. Needed to control the light through Tuya Cloud and to get its local key.";
+            ? "Contacts Tuya only when you click the button. Needed once, and again if you pair a light again."
+            : cloud ? saved : "Not set up. Needed to control lights through Tuya Cloud and to get their local keys.";
     }
 
-    /// <summary>One expandable row per air conditioner: name, address and status, with Rename and Remove inside.</summary>
-    void LoadAcs()
+    /// <summary>One expandable row per device: its name, the details its brand needs, and Remove.</summary>
+    void LoadDevices()
     {
-        AcList.Children.Clear();
-        acRows.Clear();
-        foreach (var u in A.Acs.Units)
+        var open = rows.Where(r => r.Row.IsExpanded).Select(r => r.Device.Id).ToHashSet();
+        DeviceList.Children.Clear();
+        rows.Clear();
+        foreach (var device in A.Devices.Sessions)
         {
-            var unit = u;
-            var record = u.Device.Record;
-            string mac = string.Join(":", record.HardwareId.Chunk(2).Select(c => new string(c)));
             var dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
             var status = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-            status.SetValue(TextBlock.ForegroundProperty, Resources.TryGetValue("TextFillColorSecondaryBrush", out var b) ? b : null);
-
-            var nameBox = new TextBox { Width = 220, Text = u.Name, PlaceholderText = "For example, Bedroom" };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(nameBox, "Name");
-            var rename = new Button { Content = "Save", MinWidth = 80 };
-            rename.Click += (_, _) =>
-            {
-                if (nameBox.Text.Trim().Length == 0) return;
-                A.Acs.Rename(unit, nameBox.Text);
-                Notify(InfoBarSeverity.Success, "Renamed", $"It's now called {unit.DisplayName}.");
-            };
-            var remove = new Button { Content = "Remove" };
-            remove.Click += (_, _) =>
-            {
-                A.Acs.Remove(unit);
-                Notify(InfoBarSeverity.Informational, "Removed", $"{unit.DisplayName} was removed. Use Find devices to add it again.");
-            };
             var row = new SettingsExpander
             {
-                Header = u.DisplayName,
-                Description = $"{u.Device.Driver.Name} · {record.Address} · {mac}",
-                HeaderIcon = new PathIcon { Data = Draw.Geo(SnowflakeData) },
+                Header = device.Name, Description = Summary(device), HeaderIcon = DeviceLook.Icon(device.Kind), IsExpanded = open.Contains(device.Id),
                 Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { dot, status } },
-                Items =
-                {
-                    new SettingsCard { Header = "Name", Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { nameBox, rename } } },
-                    new SettingsCard { Header = "Remove", Description = "Unpairs this unit. Find devices adds it back.", Content = remove },
-                },
             };
-            AcList.Children.Add(row);
-            acRows.Add((unit, row, dot, status));
+
+            var nameBox = new TextBox { Width = 220, Text = device.Record.Name, PlaceholderText = "For example, Bedroom" };
+            AutomationProperties.SetName(nameBox, "Name");
+            if (device.Driver.Details.Count > 0)
+            {
+                // One Save for the name and the details.
+                nameBox.Width = 300;
+                row.Items.Add(new SettingsCard { Header = "Name", Content = nameBox });
+                AddDetails(row, device.Driver, device.Record, "Save", () =>
+                {
+                    if (!Save()) return;
+                    device.Reconnect();
+                    A.Devices.Rename(device, nameBox.Text); // also shows the new details everywhere
+                    Notify(InfoBarSeverity.Success, "Saved", "Reconnecting with the new details.");
+                });
+            }
+            else
+            {
+                var rename = new Button { Content = "Save", MinWidth = 80 };
+                rename.Click += (_, _) =>
+                {
+                    if (nameBox.Text.Trim().Length == 0) return;
+                    A.Devices.Rename(device, nameBox.Text);
+                    Notify(InfoBarSeverity.Success, "Renamed", $"It's now called {device.Name}.");
+                };
+                row.Items.Add(new SettingsCard { Header = "Name", Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { nameBox, rename } } });
+            }
+
+            var remove = new Button { Content = "Remove" };
+            remove.Click += async (_, _) =>
+            {
+                bool byHand = device.Driver.Details.Count > 0;
+                if (byHand && !await ConfirmAsync($"Remove {device.Name}?", "Its details are deleted from this PC, including its key. You'd have to enter them again to add it back.", "Remove")) return;
+                A.Devices.Remove(device);
+                Notify(InfoBarSeverity.Informational, "Removed", $"{device.Name} was removed." + (byHand ? "" : " Use Find devices to add it again."));
+            };
+            row.Items.Add(new SettingsCard
+            {
+                Header = "Remove", Content = remove,
+                Description = device.Driver.Details.Count > 0 ? "Deletes its details from this PC." : "Unpairs it. Find devices adds it back.",
+            });
+            DeviceList.Children.Add(row);
+            rows.Add((device, row, dot, status));
         }
-        NoAcCard.Visibility = A.Acs.Units.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NoDevicesCard.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        LoadAddList();
         UpdateStatus();
+    }
+
+    /// <summary>"Tuya · 192.168.1.50 · local key saved", or with the MAC address when there's no key to enter.</summary>
+    static string Summary(DeviceSession device)
+    {
+        var r = device.Record;
+        var parts = new List<string> { device.Driver.Name, r.Address.Length > 0 ? r.Address : "no address yet" };
+        foreach (var secret in device.Driver.Details.Where(f => f.Secret))
+        {
+            string name = char.ToLower(secret.Name[0]) + secret.Name[1..];
+            parts.Add(r.GetDetail(secret.Key).Length > 0 ? name + " saved" : "no " + name);
+        }
+        if (device.Driver.Details.Count == 0 && r.HardwareId.Length > 0)
+            parts.Add(r.HardwareId.Length == 12 ? string.Join(":", r.HardwareId.Chunk(2).Select(c => new string(c))) : r.HardwareId);
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>The fields a brand asks for, and a button that checks them, puts them in the record and calls <paramref name="done"/>.</summary>
+    void AddDetails(SettingsExpander row, IDeviceDriver driver, DeviceRecord record, string button, Action done)
+    {
+        var read = new List<(DetailField Field, Func<string> Value)>();
+        foreach (var f in driver.Details)
+        {
+            string saved = record.GetDetail(f.Key);
+            FrameworkElement box;
+            if (f.Options.Count > 0)
+            {
+                var combo = new ComboBox { Width = 300 };
+                foreach (var o in f.Options.Append(saved).Where(o => o.Length > 0).Distinct()) combo.Items.Add(o);
+                combo.SelectedItem = saved.Length > 0 ? saved : f.Options[0];
+                box = combo;
+                read.Add((f, () => combo.SelectedItem as string ?? f.Options[0]));
+            }
+            else if (f.Secret)
+            {
+                var password = new PasswordBox { Width = 300, PlaceholderText = saved.Length > 0 ? "Saved. Leave blank to keep it." : "Not set" };
+                box = password;
+                read.Add((f, () => password.Password.Trim()));
+            }
+            else
+            {
+                var text = new TextBox { Width = 300, Text = saved };
+                box = text;
+                read.Add((f, () => text.Text.Trim()));
+            }
+            AutomationProperties.SetName(box, f.Name);
+            var card = new SettingsCard { Header = f.Name, Content = box };
+            if (f.Description.Length > 0) card.Description = f.Description;
+            row.Items.Add(card);
+        }
+        var save = new Button { Content = button, Style = (Style)Application.Current.Resources["AccentButtonStyle"], MinWidth = 120 };
+        save.Click += (_, _) =>
+        {
+            foreach (var (f, value) in read)
+                if (f.Check(value()) is { } problem)
+                {
+                    Notify(InfoBarSeverity.Warning, "Check the " + (f.Name.StartsWith("IP") ? f.Name : char.ToLower(f.Name[0]) + f.Name[1..]), problem);
+                    return;
+                }
+            foreach (var (f, value) in read)
+                if (!f.Secret || value().Length > 0) record.SetDetail(f.Key, value());
+            done();
+        };
+        row.Items.Add(new SettingsCard { Content = save });
+    }
+
+    /// <summary>Adding a device by entering its details, for the brands that allow it.</summary>
+    void LoadAddList()
+    {
+        AddList.Children.Clear();
+        foreach (var driver in A.Devices.Drivers)
+        {
+            if (driver.AddByHand is not { } kind) continue;
+            string what = $"a {driver.Name} {(kind == Kinds.Light ? "light" : "device")}";
+            var row = new SettingsExpander
+            {
+                Header = "Add " + what, Description = "Enter its details yourself", HeaderIcon = new FontIcon { Glyph = "" },
+            };
+            var nameBox = new TextBox { Width = 300, PlaceholderText = "For example, Bedroom light" };
+            AutomationProperties.SetName(nameBox, "Name");
+            row.Items.Add(new SettingsCard { Header = "Name", Content = nameBox });
+            var record = new DeviceRecord { Driver = driver.Id, Kind = kind };
+            AddDetails(row, driver, record, "Add", () =>
+            {
+                if (A.Devices.Sessions.Any(d => d.Record.Driver == driver.Id && d.Record.HardwareId == record.HardwareId))
+                {
+                    Notify(InfoBarSeverity.Warning, "Already added", "There's already a device with that ID. Change it in its own row.");
+                    return;
+                }
+                record.Name = nameBox.Text.Trim();
+                try
+                {
+                    A.Devices.Add(record);
+                }
+                catch (Exception ex)
+                {
+                    Notify(InfoBarSeverity.Error, "Couldn't save settings", ex.Message);
+                    return;
+                }
+                Notify(InfoBarSeverity.Success, "Added", $"Connecting to {record.DisplayName}.");
+            });
+            AddList.Children.Add(row);
+        }
     }
 
     /// <summary>The status dot and text on each device row.</summary>
     void UpdateStatus()
     {
         var p = Palette.For(this);
-        Color Dot(string kind) => kind switch
+        foreach (var (device, row, dot, status) in rows)
         {
-            "ok" => p.Dark ? Paint.Hex(0x6CCB5F) : Paint.Hex(0x0F7B0F),
-            "error" => p.Dark ? Paint.Hex(0xFF99A4) : Paint.Hex(0xC42B1C),
-            "busy" => p.Dark ? Paint.Hex(0xFCE100) : Paint.Hex(0x9D5D00),
-            _ => p.Text3,
-        };
-        string kind = A.Session.StatusKind;
-        LightDot.Fill = Palette.B(Dot(kind));
-        LightStatus.Text = kind switch
-        {
-            "ok" => A.Session.Shown?.Via == "cloud" ? "Connected · Tuya Cloud" : "Connected",
-            "busy" => "Connecting…",
-            "setup" => "Not set up",
-            _ => "Not connected",
-        };
-        foreach (var (unit, row, dot, status) in acRows)
-        {
-            dot.Fill = Palette.B(Dot(unit.StatusKind));
-            status.Text = unit.StatusKind switch { "ok" => "Connected", "busy" => "Connecting…", _ => "Not connected" };
+            dot.Fill = Palette.B(DeviceLook.Status(device.StatusKind, p));
+            status.Text = device.StatusKind switch
+            {
+                "ok" => device.Shown?.Via == DeviceState.Cloud ? $"Connected · {device.Driver.Name} Cloud" : "Connected",
+                "busy" => "Connecting…",
+                "setup" => "Not set up",
+                _ => "Not connected",
+            };
             status.Foreground = Palette.B(p.Text2);
-            row.Header = unit.DisplayName;
+            row.Description = Summary(device); // an address or key can change by itself
         }
-        LightStatus.Foreground = Palette.B(p.Text2);
     }
 
-    async void FindAc_Click(object sender, RoutedEventArgs e)
+    async void Find_Click(object sender, RoutedEventArgs e)
     {
-        FindAcButton.IsEnabled = false;
+        FindButton.IsEnabled = false;
         Busy.IsActive = true;
         try
         {
-            string result = await A.Acs.FindAsync();
-            Notify(A.Acs.Units.Count > 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning, "Air conditioners", result);
+            string result = AppInfo.Demo
+                ? "This is the demo, so it doesn't search the network. The sample devices are all there is."
+                : (await A.Devices.FindAsync()).Describe(A.Devices);
+            Notify(A.Devices.Sessions.Count > 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning, "Search finished", result);
         }
         catch (Exception ex)
         {
@@ -198,10 +292,17 @@ public sealed partial class SettingsPage : Page
         }
         finally
         {
-            FindAcButton.IsEnabled = true;
+            FindButton.IsEnabled = true;
             Busy.IsActive = false;
         }
     }
+
+    async Task<bool> ConfirmAsync(string title, string text, string yes) => await new ContentDialog
+    {
+        Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+        PrimaryButtonText = yes, CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close,
+        XamlRoot = XamlRoot, RequestedTheme = ActualTheme,
+    }.ShowAsync() == ContentDialogResult.Primary;
 
     void Notify(InfoBarSeverity severity, string title, string message)
     {
@@ -228,7 +329,7 @@ public sealed partial class SettingsPage : Page
 
     void Reconnect()
     {
-        foreach (var d in A.Devices.Sessions.Where(d => d.Record.Driver == TuyaDriver.DriverId)) d.Reconnect();
+        foreach (var d in TuyaDevices) d.Reconnect();
     }
 
     void Conn_Changed(object sender, SelectionChangedEventArgs e)
@@ -245,15 +346,18 @@ public sealed partial class SettingsPage : Page
         Busy.IsActive = true;
         try
         {
-            if (A.Session.Device?.Link is not IConnectionCheck link)
+            var checkable = A.Devices.Sessions.Where(d => d.Link is IConnectionCheck && d.Kind == Kinds.Light).ToList();
+            if (checkable.Count == 0)
             {
-                Notify(InfoBarSeverity.Informational, "No light yet", "Enter the light's details below first.");
+                Notify(InfoBarSeverity.Informational, "Nothing to check", "Only lights have a connection check, and there are none yet.");
                 return;
             }
-            var steps = await Task.Run(() => link.CheckAsync());
-            Load(); // the IP may have been updated
-            _ = A.Session.RefreshAsync();
-            await ShowCheckAsync(steps);
+            // One after the other: each listens for its device's announcements.
+            var results = new List<(string Device, List<CheckStep> Steps)>();
+            foreach (var d in checkable) results.Add((d.Name, await Task.Run(() => ((IConnectionCheck)d.Link).CheckAsync())));
+            LoadDevices(); // an address may have been updated
+            foreach (var d in checkable) _ = d.RefreshAsync();
+            await ShowCheckAsync(results);
         }
         catch (Exception ex)
         {
@@ -266,40 +370,18 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    async Task ShowCheckAsync(List<CheckStep> steps)
+    async Task ShowCheckAsync(List<(string Device, List<CheckStep> Steps)> results)
     {
         var list = new StackPanel { Spacing = 14, MinWidth = 380 };
-        foreach (var s in steps)
+        foreach (var (device, steps) in results)
         {
-            var row = new Grid { ColumnSpacing = 12 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var icon = new FontIcon
-            {
-                FontSize = 16,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 2, 0, 0),
-                Glyph = s.Ok switch { true => "", false => "", _ => "" },
-                Foreground = (Brush)Application.Current.Resources[s.Ok switch
-                {
-                    true => "SystemFillColorSuccessBrush",
-                    false => "SystemFillColorCriticalBrush",
-                    _ => "TextFillColorSecondaryBrush",
-                }],
-            };
-            var text = new StackPanel { Spacing = 2 };
-            text.Children.Add(new TextBlock { Text = s.Title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
-            text.Children.Add(new TextBlock { Text = s.Detail, TextWrapping = TextWrapping.Wrap,
-                                              Style = (Style)Application.Current.Resources["SecondaryText"] });
-            Grid.SetColumn(text, 1);
-            row.Children.Add(icon);
-            row.Children.Add(text);
-            list.Children.Add(row);
+            if (results.Count > 1) list.Children.Add(new TextBlock { Text = device, Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
+            foreach (var s in steps) list.Children.Add(CheckRow(s));
         }
         var dialog = new ContentDialog
         {
             Title = "Connection check",
-            Content = list,
+            Content = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             CloseButtonText = "Close",
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
@@ -308,47 +390,32 @@ public sealed partial class SettingsPage : Page
         await dialog.ShowAsync();
     }
 
-    void SaveDevice_Click(object sender, RoutedEventArgs e)
+    static Grid CheckRow(CheckStep s)
     {
-        string id = DeviceId.Text.Trim(), ip = DeviceIp.Text.Trim(), key = DeviceKey.Password.Trim();
-        if (id.Length == 0)
+        var row = new Grid { ColumnSpacing = 12 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var icon = new FontIcon
         {
-            Notify(InfoBarSeverity.Warning, "Device ID is empty", "Enter the light's device ID.");
-            return;
-        }
-        if (!IPAddress.TryParse(ip, out _))
-        {
-            Notify(InfoBarSeverity.Warning, "Check the IP address", $"\"{ip}\" isn't a valid IP address, like 192.168.1.50.");
-            return;
-        }
-        if (key.Length > 0 && key.Length != 16)
-        {
-            Notify(InfoBarSeverity.Warning, "Check the local key", "A Tuya local key is 16 characters long.");
-            return;
-        }
-        bool isNew = Light == null;
-        var record = isNew ? new DeviceRecord { Driver = TuyaDriver.DriverId, Kind = Kinds.Light } : A.Session.Device!.Record;
-        var d = new TuyaDetails(record) { Id = id, Ip = ip, Version = DeviceVersion.SelectedItem as string ?? "3.5" };
-        if (key.Length > 0) d.Key = key;
-        if (isNew)
-        {
-            try
+            FontSize = 16,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 2, 0, 0),
+            Glyph = s.Ok switch { true => "", false => "", _ => "" },
+            Foreground = (Brush)Application.Current.Resources[s.Ok switch
             {
-                A.Devices.Add(record);
-            }
-            catch (Exception ex)
-            {
-                Notify(InfoBarSeverity.Error, "Couldn't save settings", ex.Message);
-                return;
-            }
-        }
-        else
-        {
-            if (!Save()) return;
-            Reconnect();
-        }
-        Load();
-        Notify(InfoBarSeverity.Success, "Saved", "Reconnecting with the new details.");
+                true => "SystemFillColorSuccessBrush",
+                false => "SystemFillColorCriticalBrush",
+                _ => "TextFillColorSecondaryBrush",
+            }],
+        };
+        var text = new StackPanel { Spacing = 2 };
+        text.Children.Add(new TextBlock { Text = s.Title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
+        text.Children.Add(new TextBlock { Text = s.Detail, TextWrapping = TextWrapping.Wrap,
+                                          Style = (Style)Application.Current.Resources["SecondaryText"] });
+        Grid.SetColumn(text, 1);
+        row.Children.Add(icon);
+        row.Children.Add(text);
+        return row;
     }
 
     bool StoreCloud()
@@ -375,12 +442,27 @@ public sealed partial class SettingsPage : Page
         try
         {
             if (AppInfo.Demo) throw new LedException("This is the demo: there's no Tuya Cloud account to ask.");
-            if (A.Session.Device?.Link is not TuyaLight light) throw new LedException("Enter the light's device ID and IP address above first, and save them.");
-            string name = await Task.Run(() => light.FetchKeyFromCloudAsync());
-            Load();
-            _ = A.Session.RefreshAsync();
-            Notify(InfoBarSeverity.Success, "Got the local key",
-                   $"Saved the key for {(string.IsNullOrEmpty(name) ? "your light" : name)}. Home network control is ready.");
+            var lights = TuyaDevices.Where(d => d.Link is TuyaLight).ToList();
+            if (lights.Count == 0) throw new LedException("Add the light first, under Devices. Its device ID and IP address are enough.");
+            var got = new List<string>();
+            var failed = new List<string>();
+            foreach (var d in lights)
+            {
+                try
+                {
+                    await Task.Run(() => ((TuyaLight)d.Link).FetchKeyFromCloudAsync());
+                    got.Add(d.Name);
+                    _ = d.RefreshAsync();
+                }
+                catch (Exception ex) when (lights.Count > 1)
+                {
+                    failed.Add($"{d.Name}: {LedException.Friendly(ex)}"); // the other lights may still work
+                }
+            }
+            LoadDevices();
+            if (got.Count == 0) throw new LedException(string.Join(" ", failed));
+            Notify(failed.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning, got.Count == 1 ? "Got the local key" : "Got the local keys",
+                   $"Saved for {string.Join(", ", got)}. Home network control is ready." + (failed.Count > 0 ? " Failed for " + string.Join(" ", failed) : ""));
         }
         catch (Exception ex)
         {
@@ -427,9 +509,8 @@ public sealed partial class SettingsPage : Page
 
     public void ExpandAllForScreenshot()
     {
-        DeviceExpander.IsExpanded = true;
         CloudExpander.IsExpanded = true;
-        foreach (var r in acRows) r.Row.IsExpanded = true;
+        foreach (var r in rows) r.Row.IsExpanded = true;
         AboutExpander.IsExpanded = true;
     }
 }

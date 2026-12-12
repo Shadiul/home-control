@@ -5,7 +5,20 @@ namespace HomeControl.Core;
 /// rest of the app never needs to know the brand. <see cref="Key"/> identifies it in states and changes;
 /// use the names in <see cref="Keys"/> wherever one fits, so the app knows what it means.
 /// </summary>
-public abstract record Feature(string Key, string Name);
+public abstract record Feature(string Key, string Name)
+{
+    /// <summary>What it does, in a few words. The app has its own text for the keys it knows.</summary>
+    public string Description { get; init; } = "";
+
+    /// <summary>The modes (values of <see cref="Keys.Mode"/>) it works in, or null for all of them.</summary>
+    public IReadOnlyList<string>? OnlyInModes { get; init; }
+
+    /// <summary>The toggles the device switches off when this one is turned on.</summary>
+    public IReadOnlyList<string> TurnsOff { get; init; } = [];
+
+    /// <summary>Whether it does anything in the device's current mode.</summary>
+    public bool WorksIn(DeviceState? state) => OnlyInModes == null || state?.Text(Keys.Mode) is not { } mode || OnlyInModes.Contains(mode);
+}
 
 /// <summary>On or off. Value: bool.</summary>
 public sealed record ToggleFeature(string Key, string Name) : Feature(Key, Name);

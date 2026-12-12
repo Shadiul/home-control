@@ -15,8 +15,7 @@ public partial class App : Application
     /// <summary>The device engine: every saved device, whatever its brand.</summary>
     public DeviceHub Devices { get; private set; } = null!;
     public MusicEngine Music { get; }
-    public LightSession Session { get; private set; } = null!;
-    public AcHub Acs { get; private set; } = null!;
+    public MusicSync Sync { get; private set; } = null!;
     public MainWindow Window { get; private set; } = null!;
     public DispatcherQueue UI { get; private set; } = null!;
     public bool TrayAvailable => tray?.IsCreated == true;
@@ -30,10 +29,10 @@ public partial class App : Application
         Instance = this;
         this.args = args;
         InitializeComponent();
-        Config = AppInfo.Demo ? Demo.Config() : AppConfig.Load();
+        Config = AppInfo.Demo ? Demo.Config(AppInfo.DemoDevices) : AppConfig.Load();
         if (Config.LoadError != null) Log($"Couldn't read the settings file {AppInfo.ConfigPath}: {Config.LoadError}");
         else if (!Config.LoadedFromFile && !Config.IsDemo) Log($"No settings file at {AppInfo.ConfigPath}: starting from the defaults.");
-        Music = new MusicEngine(() => Session?.Device?.Link as ILiveColour);
+        Music = new MusicEngine(() => Sync?.Live);
         ApplyMusicPrefs();
         UnhandledException += (_, e) =>
         {
@@ -61,8 +60,7 @@ public partial class App : Application
     {
         UI = DispatcherQueue.GetForCurrentThread();
         Devices = new DeviceHub(Config, Drivers.All(Config), a => UI.TryEnqueue(() => a()), Log);
-        Session = new LightSession(Devices, Config, Music, UI);
-        Acs = new AcHub(Devices);
+        Sync = new MusicSync(Devices, Config, Music, UI);
         Window = new MainWindow();
 
         string? selfTest = ArgValue("--self-test"), shots = ArgValue("--screenshots");
@@ -130,7 +128,7 @@ public partial class App : Application
     {
         if (quitting) return;
         quitting = true;
-        Session.Shutdown(); // stops music sync and restores the light
+        Sync.Shutdown(); // stops music sync and restores the light
         tray?.Dispose();
         Devices.Dispose();
         Exit();
@@ -139,15 +137,12 @@ public partial class App : Application
     async Task RunSelfTestAsync(string outPath)
     {
         var report = new Dictionary<string, object?> { ["version"] = AppInfo.Version };
-        for (int i = 0; i < 80 && Session.StatusKind == "busy"; i++) await Task.Delay(100);
-        report["status_kind"] = Session.StatusKind;
-        report["status"] = Session.StatusText;
-        report["state"] = Session.Shown?.Describe();
+        for (int i = 0; i < 80 && Devices.Sessions.Any(d => d.StatusKind == "busy"); i++) await Task.Delay(100);
+        report["devices"] = Devices.Sessions.Select(d => $"{d.Name} ({d.Driver.Name}, {d.Kind}, {d.Record.Address}): {d.StatusKind}, " +
+            (d.Kind switch { Kinds.Light => d.Light?.Describe(), Kinds.Climate => d.Climate?.Describe(), _ => d.Shown == null ? null : d.Shown.On ? "On" : "Off" })).ToList();
         report["tray_available"] = TrayAvailable;
+        report["tray_menu"] = tray?.Describe().ToList();
         report["window_visible"] = Window.AppWindow.IsVisible;
-        for (int i = 0; i < 80 && Acs.Units.Any(u => u.StatusKind == "busy"); i++) await Task.Delay(100);
-        report["acs"] = Acs.Units.Select(u => $"{u.DisplayName} ({u.Device.Record.Address}): {u.StatusKind}, " +
-                                              $"{u.Shown?.Describe()}, room {u.Shown?.RoomTemp} °C").ToList();
         try
         {
             var sources = AudioCapture.ListSources();
