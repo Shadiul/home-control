@@ -21,6 +21,7 @@ public sealed class LightController : IDisposable
     TuyaLink? link;
     TuyaCloud? cloud;
     long localDownUntil;
+    string? lastLocalError;
 
     /// <summary>Live state reported by the light itself (raised on a background thread).</summary>
     public event Action<LightState>? Reported;
@@ -34,8 +35,16 @@ public sealed class LightController : IDisposable
         if (config.IsDemo) demo = new DemoLight();
     }
 
-    public bool IsConfigured =>
-        Config.Device.Key.Length > 0 || (Config.Cloud.ApiKey.Length > 0 && Config.Cloud.ApiSecret.Length > 0);
+    /// <summary>Whether the chosen connection has the details it needs.</summary>
+    public bool IsConfigured => Config.Connection switch
+    {
+        "local" => HasLocal,
+        "cloud" => HasCloud,
+        _ => HasLocal || HasCloud,
+    };
+
+    bool HasLocal => !string.IsNullOrWhiteSpace(Config.Device.Key);
+    bool HasCloud => Config.Cloud.ApiKey.Length > 0 && Config.Cloud.ApiSecret.Length > 0;
 
     /// <summary>Forget connections after settings change.</summary>
     public void Reset()
@@ -45,6 +54,7 @@ public sealed class LightController : IDisposable
         cloud = null;
         cloudCodes = new();
         localDownUntil = 0;
+        lastLocalError = null;
         lock (dpsLock) dps.Clear();
     }
 
@@ -55,7 +65,7 @@ public sealed class LightController : IDisposable
         if (link is { IsOpen: true } open) return open;
         var d = Config.Device;
         if (string.IsNullOrWhiteSpace(d.Key))
-            throw new LedException("Home network control needs the light's local key (see Settings).");
+            throw new LedException("No local key yet. Get it in Settings, under Connection.");
         var l = new TuyaLink(d.Id, d.Ip, d.Key);
         l.Reported += OnReported;
         await l.OpenAsync(ct);
@@ -86,9 +96,21 @@ public sealed class LightController : IDisposable
         var errors = new List<string>();
         foreach (var route in order)
         {
-            if (route == "local" && mode == "auto" &&
-                (Environment.TickCount64 < localDownUntil || string.IsNullOrWhiteSpace(Config.Device.Key)))
-                continue;
+            // Not trying the home network right now: still say why, or a cloud error would look like the only problem.
+            if (route == "local" && mode == "auto")
+            {
+                if (!HasLocal)
+                {
+                    errors.Add("Home network: No local key yet. Get it in Settings, under Connection.");
+                    continue;
+                }
+                if (HasCloud && Environment.TickCount64 < localDownUntil)
+                {
+                    if (lastLocalError != null) errors.Add(lastLocalError);
+                    continue;
+                }
+            }
+            if (route == "cloud" && mode == "auto" && !HasCloud) continue; // no backup set up
             try
             {
                 if (route == "local")
@@ -112,9 +134,12 @@ public sealed class LightController : IDisposable
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                errors.Add((route == "local" ? "Home network: " : "Tuya Cloud: ") + Friendly(e));
+                string label = route == "local" ? "Home network: " : "Tuya Cloud: ", message = Friendly(e);
+                if (!message.StartsWith(label)) message = label + message;
+                errors.Add(message);
                 if (route == "local")
                 {
+                    lastLocalError = message;
                     localDownUntil = Environment.TickCount64 + LocalRetryMs;
                     Interlocked.Exchange(ref link, null)?.Dispose();
                 }
@@ -314,10 +339,12 @@ public sealed class LightController : IDisposable
             }
         }
         else if (d.Key.Length == 0)
-            steps.Add(new("Home network control", false, "No local key yet. Use Tuya Cloud → Get local key."));
+            steps.Add(new("Home network control", false, "No local key yet. Use \"Save and get local key\" in Settings."));
 
         var c = Config.Cloud;
-        if (c.ApiKey.Length > 0 && c.ApiSecret.Length > 0)
+        if (Config.Connection == "local")
+            steps.Add(new("Tuya Cloud control", null, "Not used: you chose Home network only."));
+        else if (HasCloud)
         {
             try
             {
