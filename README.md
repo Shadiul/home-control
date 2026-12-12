@@ -2,7 +2,7 @@
 
 Control a Tuya (Smart Life) Wi-Fi light and Gree air conditioners from Windows, over your home network.
 
-**Home Control 2.8** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
+**Home Control 2.9** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
 same UI framework Windows 11's own apps use. It talks to the devices directly: the light's encrypted local protocol
 (Tuya 3.5), the Tuya Cloud API (optional), the Gree air conditioner protocol and music analysis are all in C#.
 Nothing else needs to be installed, and no server or account is needed for the air conditioners.
@@ -19,13 +19,14 @@ The screenshots show the app's demo devices.
 
 ## Install
 
-1. Download the latest `HomeControl-<version>-win-x64.zip` from [Releases](../../releases) and extract it.
-2. Run **Install Home Control.cmd** in the extracted folder. It installs for your account only (no admin needed),
-   adds a Start menu shortcut and an entry in Settings > Apps for uninstalling. Your settings are kept across updates.
-   You can also just run `HomeControl.exe` from the folder without installing.
-3. Open **Home Control** from the Start menu and click **Add device**: see [First-time setup](#first-time-setup).
+1. Download the latest `HomeControl-<version>-setup-x64.exe` from [Releases](../../releases) and run it. It installs for
+   your account only, with no admin rights, and your settings are kept across updates.
+2. Open **Home Control** from the Start menu and click **Add device**: see [First-time setup](#first-time-setup).
 
-The download isn't code-signed yet, so Windows SmartScreen may warn the first time: choose **More info** → **Run
+Prefer no installer? Extract `HomeControl-<version>-portable-x64.zip` anywhere and run `HomeControl.exe`.
+`SHA256SUMS.txt` has each file's checksum.
+
+The installer isn't code-signed yet, so Windows SmartScreen may warn the first time: choose **More info** → **Run
 anyway**. Needs Windows 10 (2004) or later, x64.
 
 ## Try it without devices
@@ -172,11 +173,11 @@ Needs Windows 10 or 11 (x64) and the .NET 10 SDK; Visual Studio isn't needed. `b
 the PATH, or a per-user SDK in `%LOCALAPPDATA%\Microsoft\dotnet-sdk` if there is one.
 
 ```
-cd native
-.\build.ps1      # release build -> %LOCALAPPDATA%\Temp\HomeControlBuild\publish
-.\install.ps1    # installs to %LOCALAPPDATA%\Programs\Home Control, Start menu, Settings > Apps
-.\build.ps1 -Zip ..\out\HomeControl.zip   # also packs a release zip, as GitHub does
+native\build.ps1         # release build -> %LOCALAPPDATA%\Temp\HomeControlBuild\publish
+installer\package.ps1    # that, plus the installer, the portable zip and their checksums -> out\
 ```
+
+The installer is made with [Inno Setup](https://jrsoftware.org/isinfo.php) 6.6 or later.
 
 Build output goes to `%LOCALAPPDATA%\Temp\HomeControlBuild` because this folder's path is too long for
 some build tools. For a design check without showing a window, run `HomeControl.exe --screenshots <folder>`;
@@ -184,9 +185,8 @@ it renders every page in light and dark themes off-screen. Add `--demo` to rende
 your own (that's how `docs/screenshots` is made). `--self-test <file.json>` checks the connection, tray, air
 conditioners and audio capture, then exits.
 
-`install.ps1` also replaces an "LED Control" install (the old name): it removes its folder, Start menu shortcut and
-Settings > Apps entry, and moves its settings folder and "Start with Windows" entry to the new name. The app moves
-the settings folder itself too, if it finds only the old one.
+The installer (`installer/HomeControl.iss`) takes over a copy that versions up to 2.8 installed with a script. It asks a
+running copy to quit first (`HomeControl.exe --quit`), so music sync stops and the light is put back.
 
 ## Files
 
@@ -201,6 +201,7 @@ the settings folder itself too, if it finds only the old one.
   - `MainWindow`, `App`, `MusicSync.cs` (which light follows the music) and `Shell/` (tray icon, startup, uninstall).
   - Libraries: Windows App SDK 1.8, CommunityToolkit SettingsControls (Windows Settings-style cards),
     H.NotifyIcon (tray icon), NAudio.Wasapi (audio capture).
+- `installer/`: the Inno Setup script, its pictures (`art/render.ps1` makes them from `art/icon.svg`) and `package.ps1`.
 - `tests/`: tests for the engine, settings and protocols. `dotnet test tests` runs them, with no devices needed.
 - `probe/`: a small console program that tests the protocol code against the light. `Probe.exe find` lists
   what the Add device guide would find, and `Probe.exe gree` finds and pairs the air conditioners, reads them and blinks

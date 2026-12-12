@@ -1,5 +1,5 @@
-# Builds Home Control on every push to main and every pull request, and keeps the zip as a download
-# on the run's page. Pushing a tag like v2.5.0 also makes a draft release with the zip attached;
+# Builds Home Control on every push to main and every pull request, and keeps the installer and the portable zip as a
+# download on the run's page. Pushing a tag like v2.9.0 also makes a draft release with them attached;
 # publish it from the Releases page after checking the notes.
 name: Build
 
@@ -28,7 +28,14 @@ jobs:
       - name: Run the tests
         run: dotnet test tests -nologo
 
-      - name: Build the app
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build the app and its installer
         id: build
         shell: pwsh
         env:
@@ -36,14 +43,13 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
         run: |
-          # A tag v2.5.0 builds version 2.5.0; anything else keeps HomeControl.csproj's version.
+          # A tag v2.9.0 builds version 2.9.0; anything else keeps HomeControl.csproj's version.
           if ($env:REF_TYPE -eq "tag") {
-            $version = $env:REF_NAME.TrimStart("v")
-            $name = "HomeControl-$version-win-x64"
-            native/build.ps1 -Version $version -Zip "out/$name.zip"
+            installer/package.ps1 -Version $env:REF_NAME.TrimStart("v") -Out out
+            $name = "HomeControl-$($env:REF_NAME.TrimStart("v"))"
           } else {
-            $name = "HomeControl-$($env:SHA.Substring(0, 7))-win-x64"
-            native/build.ps1 -Zip "out/$name.zip"
+            installer/package.ps1 -Out out
+            $name = "HomeControl-$($env:SHA.Substring(0, 7))"
           }
           "name=$name" >> $env:GITHUB_OUTPUT
 
@@ -53,7 +59,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.build.outputs.name }}
-          path: out/*.zip
+          path: out/*
           if-no-files-found: error
 
   release:
@@ -73,5 +79,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" out/*.zip --repo "$GITHUB_REPOSITORY" --draft \
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --draft \
             --title "Home Control ${TAG#v}" --generate-notes

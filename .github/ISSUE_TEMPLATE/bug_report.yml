@@ -14,7 +14,7 @@ body:
     attributes:
       label: Home Control version
       description: Settings > About.
-      placeholder: "2.5.0"
+      placeholder: "2.9.0"
     validations:
       required: true
   - type: input
