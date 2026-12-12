@@ -10,6 +10,9 @@ public static class AppInfo
     /// <summary>The app's name before version 2.2.</summary>
     public const string OldName = "LED Control";
 
+    /// <summary>Which sample devices the demo has: "few", "many" or "none" (<c>--devices many</c>).</summary>
+    public static string DemoDevices { get; set; } = "few";
+
     /// <summary>Running with <c>--demo</c>: simulated devices, and the real settings are left alone.</summary>
     public static bool Demo { get; set; }
 
@@ -74,6 +77,8 @@ public sealed class MusicPrefs
     public int Hue { get; set; } = 280;
     public int Fps { get; set; } = 20;
     public string Source { get; set; } = SystemSource;
+    /// <summary>The ID of the light that follows the music, or "" for the first one that can.</summary>
+    public string Light { get; set; } = "";
 }
 
 /// <summary>
@@ -170,6 +175,7 @@ public sealed class AppConfig
         int fps = Int(m, "fps", 20);
         Music.Fps = MusicPrefs.Speeds.Contains(fps) ? fps : 20;
         Music.Source = Str(m, "source", MusicPrefs.SystemSource);
+        Music.Light = Str(m, "light", "");
     }
 
     /// <summary>
@@ -233,7 +239,7 @@ public sealed class AppConfig
         a["theme"] = Theme; a["close_to_tray"] = CloseToTray;
         var m = Section(a, "music");
         m["style"] = Music.Style; m["sensitivity"] = Music.Sensitivity; m["hue"] = Music.Hue;
-        m["fps"] = Music.Fps; m["source"] = Music.Source;
+        m["fps"] = Music.Fps; m["source"] = Music.Source; m["light"] = Music.Light;
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 

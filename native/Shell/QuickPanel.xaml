@@ -20,11 +20,16 @@
         </Grid.RowDefinitions>
 
         <!-- One tab per device -->
-        <Grid x:Name="Tabs" Padding="12,12,12,8" ColumnSpacing="4" AutomationProperties.Name="Devices" />
+        <ScrollViewer x:Name="TabScroll" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+            <Grid x:Name="Tabs" Padding="12,12,12,8" ColumnSpacing="4" AutomationProperties.Name="Devices" />
+        </ScrollViewer>
 
         <!-- The control area takes a soft wash of the device's colour, so it feels lit by the device -->
         <Border x:Name="Wash" Grid.Row="1" />
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <TextBlock x:Name="EmptyText" Grid.Row="1" Text="No devices yet. Open Home Control to add one." Margin="32" TextWrapping="Wrap"
+                   TextAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <ScrollViewer x:Name="Body" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="14,4,14,14" Spacing="10">
                 <!-- The device, lit by its current state; name, state and a big power button along the bottom -->
                 <Grid x:Name="Stage" Height="150" CornerRadius="14">

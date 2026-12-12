@@ -32,4 +32,17 @@ public sealed class TuyaDriver(AppConfig config) : IDeviceDriver
         throw new LedException("A Tuya device needs its local key first. Get it in Settings, under Connection.");
 
     public IDeviceLink Connect(DeviceRecord device) => new TuyaLight(config, device);
+
+    public IReadOnlyList<DetailField> Details { get; } =
+    [
+        new(DetailField.HardwareId, "Device ID") { Check = v => v.Length > 0 ? null : "Enter the light's device ID." },
+        new(DetailField.Address, "IP address", "The light's address on your home network") { Check = DetailField.CheckAddress },
+        new("version", "Protocol version") { Options = ["3.5", "3.4", "3.3"] },
+        new("key", "Local key", "Needed for home network control and music sync")
+        {
+            Secret = true, Check = v => v.Length is 0 or 16 ? null : "A Tuya local key is 16 characters long.",
+        },
+    ];
+
+    public string? AddByHand => Kinds.Light;
 }

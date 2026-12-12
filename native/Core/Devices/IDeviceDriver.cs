@@ -26,6 +26,36 @@ public interface IDeviceDriver
 
     /// <summary>Makes the link to a saved device. It must not touch the network until it's used.</summary>
     IDeviceLink Connect(DeviceRecord device);
+
+    /// <summary>
+    /// What the user can see and change about a device in Settings, besides its name. Leave it out when
+    /// searching and pairing find out everything.
+    /// </summary>
+    IReadOnlyList<DetailField> Details => [];
+
+    /// <summary>The kind of device the user can add by entering its <see cref="Details"/>, or null when they can't.</summary>
+    string? AddByHand => null;
+}
+
+/// <summary>Something the user enters about a device: its address, a key.</summary>
+/// <param name="Key"><see cref="HardwareId"/>, <see cref="Address"/>, or the name it has in the record's settings.</param>
+public sealed record DetailField(string Key, string Name, string Description = "")
+{
+    public const string HardwareId = "hardware_id", Address = "address";
+
+    /// <summary>It's never shown once it's saved, and leaving it blank keeps it.</summary>
+    public bool Secret { get; init; }
+
+    /// <summary>The values to choose from, the usual one first. Empty when the user types it.</summary>
+    public IReadOnlyList<string> Options { get; init; } = [];
+
+    /// <summary>What's wrong with a value the user entered, as a sentence for them, or null when it's fine.</summary>
+    public Func<string, string?> Check { get; init; } = _ => null;
+
+    /// <summary>Checks an IP address.</summary>
+    public static string? CheckAddress(string value) =>
+        System.Net.IPAddress.TryParse(value, out _) && value.Count(c => c == '.') == 3 ? null
+        : $"\"{value}\" isn't a valid IP address, like 192.168.1.50.";
 }
 
 /// <summary>A device that answered a search.</summary>
@@ -96,6 +126,8 @@ public static class Drivers
     public static IReadOnlyList<IDeviceDriver> All(AppConfig config)
     {
         IDeviceDriver[] all = [new TuyaDriver(config), new GreeDriver()];
-        return config.IsDemo ? all.Select(d => new DemoDriver(d)).ToList() : all;
+        if (!config.IsDemo) return all;
+        IEnumerable<IDeviceDriver> demo = all.Select(d => new DemoDriver(d));
+        return (config.Devices.Any(d => d.Driver == SampleDriver.DriverId) ? demo.Append(new SampleDriver()) : demo).ToList();
     }
 }

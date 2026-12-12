@@ -38,7 +38,7 @@ sealed class FakeLink : IDeviceLink
     public Exception? Fail;
     public TaskCompletionSource? Slow;
 
-    public IReadOnlyList<Feature> Features => [new ToggleFeature(Keys.Power, "Power")];
+    public IReadOnlyList<Feature> Features { get; set; } = [new ToggleFeature(Keys.Power, "Power"), new RangeFeature(Keys.Brightness, "Brightness", 1, 100)];
     public string? Missing { get; set; }
     public TimeSpan PollEvery => TimeSpan.FromHours(1);
     public bool ReadBack { get; set; }

@@ -42,7 +42,7 @@
                 </Grid>
 
                 <!-- Scenes: illustrated cards that set the light and the air conditioners together -->
-                <StackPanel Spacing="10">
+                <StackPanel x:Name="ScenePanel" Spacing="10">
                     <c:WrapPanel HorizontalSpacing="12" VerticalSpacing="2">
                         <TextBlock Text="Scenes" Style="{StaticResource SectionTitle}" />
                         <TextBlock x:Name="SceneHint" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -55,6 +55,22 @@
                 <StackPanel Spacing="10">
                     <TextBlock Text="Devices" Style="{StaticResource SectionTitle}" />
                     <c:AdaptiveGrid x:Name="DeviceGrid" MinItemWidth="300" ColumnSpacing="14" RowSpacing="14" />
+
+                    <!-- Shown until there's a device -->
+                    <Border x:Name="EmptyCard" Style="{StaticResource Card}" Padding="24,28" CornerRadius="12" Visibility="Collapsed">
+                        <StackPanel Spacing="14" HorizontalAlignment="Center" MaxWidth="520">
+                            <FontIcon Glyph="&#xE957;" FontSize="32" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="EmptyTitle" Text="No devices yet" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="EmptyText" Text="Gree air conditioners on your home network are found and added for you. A Tuya light needs its details entered in Settings."
+                                           TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                <Button x:Name="FindButton" Content="Find devices" Style="{StaticResource AccentButtonStyle}" Click="Find_Click" />
+                                <Button Content="Open Settings" Click="Settings_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </StackPanel>
         </Grid>

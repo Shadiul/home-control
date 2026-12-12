@@ -13,33 +13,8 @@
                 <!-- Title, a tab per unit, and Rename -->
                 <StackPanel Spacing="4">
                     <TextBlock Text="Climate" Style="{StaticResource TitleTextBlockStyle}" />
-                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="-4,0,0,0">
-                        <SelectorBar x:Name="UnitBar" SelectionChanged="Unit_Changed" AutomationProperties.Name="Air conditioner" />
-                        <Button x:Name="RenameButton" Background="Transparent" BorderThickness="0" Padding="10,6" VerticalAlignment="Center"
-                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE70F;" FontSize="13" />
-                                <TextBlock Text="Rename" FontSize="13" />
-                            </StackPanel>
-                            <Button.Flyout>
-                                <Flyout x:Name="RenameFlyout" Opening="RenameFlyout_Opening">
-                                    <StackPanel Spacing="12" Width="260">
-                                        <TextBox x:Name="RenameBox" Header="Name" PlaceholderText="For example, Bedroom" KeyDown="RenameBox_KeyDown" />
-                                        <Button Content="Save" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" MinWidth="96"
-                                                Click="RenameSave_Click" />
-                                    </StackPanel>
-                                </Flyout>
-                            </Button.Flyout>
-                        </Button>
-                    </StackPanel>
+                    <c:DeviceTabs x:Name="Tabs" Margin="-4,0,0,0" />
                 </StackPanel>
-
-                <InfoBar x:Name="SetupBar" Severity="Informational" Title="No air conditioners yet" IsClosable="False"
-                         Message="Find the Gree air conditioners on your home network and pair with them.">
-                    <InfoBar.ActionButton>
-                        <Button x:Name="FindButton" Content="Find air conditioners" Click="Find_Click" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
 
                 <InfoBar x:Name="ErrorBar" Severity="Error" Title="Can't reach the air conditioner" IsClosable="True">
                     <InfoBar.ActionButton>
@@ -49,7 +24,7 @@
 
                 <StackPanel x:Name="Controls" Spacing="24">
                     <!-- Temperature beside Mode on wide windows; Mode moves below on narrow ones -->
-                    <c:AdaptiveGrid MinItemWidth="360" MaxColumns="2" ColumnSpacing="16" RowSpacing="16">
+                    <c:AdaptiveGrid x:Name="MainGrid" MinItemWidth="360" MaxColumns="2" ColumnSpacing="16" RowSpacing="16">
                         <Border Style="{StaticResource Card}" Padding="24,20">
                             <Grid RowSpacing="12">
                                 <Grid.RowDefinitions>
@@ -63,7 +38,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <StackPanel x:Name="RoomPanel" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                         <TextBlock Text="Room" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Bottom" Margin="0,0,0,3" />
                                         <TextBlock x:Name="RoomText" Text="--" FontSize="22" FontWeight="SemiBold" />
                                     </StackPanel>
@@ -79,37 +54,32 @@
                             </Grid>
                         </Border>
 
-                        <Grid RowSpacing="8">
+                        <Grid x:Name="ModePanel" RowSpacing="8">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
                             <TextBlock Text="Mode" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <!-- Auto across the top, the other four in two columns -->
+                            <!-- Two columns; with an odd number of modes the first goes across the top -->
                             <Grid x:Name="ModeGrid" Grid.Row="1" ColumnSpacing="10" RowSpacing="10" AutomationProperties.Name="Mode">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="*" MinHeight="84" />
-                                    <RowDefinition Height="*" MinHeight="84" />
-                                    <RowDefinition Height="*" MinHeight="84" />
-                                </Grid.RowDefinitions>
                             </Grid>
                         </Grid>
                     </c:AdaptiveGrid>
 
                     <!-- Fan speed, up and down, left and right: a picture with its own arc slider each -->
-                    <StackPanel Spacing="8">
+                    <StackPanel x:Name="FlowSection" Spacing="8">
                         <TextBlock Text="Fan and airflow" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <c:AdaptiveGrid x:Name="FlowGrid" MinItemWidth="300" ColumnSpacing="12" RowSpacing="12" />
                     </StackPanel>
 
                     <!-- More options: Windows Settings cards, two columns when there's room -->
-                    <StackPanel Spacing="8">
+                    <StackPanel x:Name="MorePanel" Spacing="8">
                         <TextBlock Text="More options" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <c:AdaptiveGrid x:Name="ExtrasGrid" MinItemWidth="420" MaxColumns="2" ColumnSpacing="4" RowSpacing="4" />
+                        <c:FeatureCards x:Name="More" />
                     </StackPanel>
                 </StackPanel>
             </StackPanel>

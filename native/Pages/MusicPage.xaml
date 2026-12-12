@@ -110,6 +110,16 @@
                                                             AutomationProperties.Name="Update speed" />
                                         </Border>
                                     </StackPanel>
+                                    <!-- Only when there's more than one light that can follow the music -->
+                                    <StackPanel x:Name="LightPanel" Padding="18,14" Spacing="8" BorderThickness="0,0,0,1" Visibility="Collapsed"
+                                                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                                        <StackPanel>
+                                            <TextBlock Text="Light" FontSize="14" />
+                                            <TextBlock Text="The one that follows the music" FontSize="12" LineHeight="16" TextWrapping="Wrap"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                        <ComboBox x:Name="LightBox" HorizontalAlignment="Stretch" SelectionChanged="Light_Changed" AutomationProperties.Name="Light" />
+                                    </StackPanel>
                                     <StackPanel Padding="18,14" Spacing="8" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
                                         <StackPanel>
                                             <TextBlock Text="Listen to" FontSize="14" />

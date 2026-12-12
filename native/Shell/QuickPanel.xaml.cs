@@ -18,22 +18,17 @@ namespace HomeControl.Shell;
 
 /// <summary>
 /// The quick panel: click the notification-area icon to open it just above the taskbar. One tab per device
-/// (light, each air conditioner, music sync) with a picture of the device lit by its state and a big power
-/// button, then its controls on a soft wash of its colour: fill sliders and tiles. It hides when you click
-/// anywhere else.
+/// and one for music sync, with a picture of the device lit by its state and a big power
+/// button, then its controls on a soft wash of its colour: fill sliders and tiles for what it can do. It hides when you
+/// click anywhere else.
 /// </summary>
 public sealed partial class QuickPanel : Window
 {
     const double PanelWidth = 380, PanelHeight = 680;
-    const string BulbIcon = "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2v.5h5V16c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z";
-    const string SnowIcon = "M12 2.5v19M3.8 7.3l16.4 9.4M20.2 7.3 3.8 16.7M9.5 4.5 12 6l2.5-1.5M9.5 19.5 12 18l2.5 1.5";
     const string NoteIcon = "M9 18V5.5l11-2V16M6.5 20.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM17.5 18.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z";
-    const string SunIcon = "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4";
-    const string WarmthIcon = "M12 3a2 2 0 0 0-2 2v9.3a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 17.5v-6";
-    const string FanIcon = "M12 12c-1-4 0-8 3-8.5s3 4.5-3 8.5zM12 12c4-1 8 0 8.5 3s-4.5 3-8.5-3zM12 12c1 4 0 8-3 8.5s-3-4.5 3-8.5zM12 12c-4 1-8 0-8.5-3s4.5-3 8.5 3z";
     const string MicIcon = "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21";
 
-    static readonly Color Violet = Paint.Hex(0x8A5BE0), Ice = Paint.Hex(0x3A9EE8), Grey = Paint.Hex(0x8A8A8A);
+    static readonly Color Violet = Paint.Hex(0x8A5BE0), Ice = Paint.Hex(0x3A9EE8), Grey = Paint.Hex(0x8A8A8A), Teal = Paint.Hex(0x1E9A8F);
 
     // Colours for the light and for music sync's Pulse style: name and the colour shown.
     static readonly (string Name, uint Rgb)[] Hues =
@@ -44,7 +39,7 @@ public sealed partial class QuickPanel : Window
 
     static readonly Dictionary<string, string> SceneIcons = new()
     {
-        ["Bright"] = SunIcon,
+        ["Bright"] = DeviceLook.Sun,
         ["Reading"] = "M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5zM12 6v13.5",
         ["Relax"] = "M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5c0 1.5 1 1.5 1 3M12.5 3.5c0 1.5 1 1.5 1 3",
         ["Night"] = "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
@@ -52,25 +47,15 @@ public sealed partial class QuickPanel : Window
         ["Party"] = "M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z",
     };
 
-    // Air conditioner modes: icon and colour.
-    static readonly (string Icon, uint Colour)[] Modes =
-    [
-        ("M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9M18.5 3.5v3.6h-3.6M5.5 20.5v-3.6h3.6", 0x0F8A7E),
-        (SnowIcon, 0x2F7FD8),
-        ("M12 3.5s6 6.4 6 10.9a6 6 0 0 1-12 0c0-4.5 6-10.9 6-10.9z", 0x1C8FB0),
-        (FanIcon, 0x5A6B7D),
-        ("M12 3c.8 3.6 5 5.2 5 10a5 5 0 0 1-10 0c0-2.4 1.3-3.9 2.4-4.9.4 1.9 1.4 2.9 2.4 2.9-.2-3 .2-5.4.2-8z", 0xD9622B),
-    ];
-
-    // Air conditioner options: name, what it does, Gree key, icon, colour.
+    // Air conditioner options: name, what it does, feature, icon, colour. The louvres count as on while they swing.
     static readonly (string Name, string Says, string Key, string Icon, uint Colour)[] Options =
     [
-        ("Turbo", "Turbo: full power to reach the target fast", "Tur", "M13 2 4 14h7l-1 8 9-12h-7z", 0xD9480F),
-        ("Quiet", "Quiet: lower fan noise", "Quiet", "M4 9h4l5-4v14l-5-4H4zM17 9.5l4 5M21 9.5l-4 5", 0x4C5BD4),
-        ("Sleep", "Sleep: eases the temperature overnight", "SwhSlp", "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z", 0x7048C2),
-        ("Swing ↕", "Swing up and down", "SwUpDn", "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4", 0x2F7FD8),
-        ("Swing ↔", "Swing left and right", "SwingLfRig", "M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4", 0x2F7FD8),
-        ("Display", "Display light on the unit", "Lig", "M4 6h16v10H4zM9 20h6M12 16v4", 0x0B8578),
+        ("Turbo", "Turbo: full power to reach the target fast", Keys.Turbo, "M13 2 4 14h7l-1 8 9-12h-7z", 0xD9480F),
+        ("Quiet", "Quiet: lower fan noise", Keys.Quiet, "M4 9h4l5-4v14l-5-4H4zM17 9.5l4 5M21 9.5l-4 5", 0x4C5BD4),
+        ("Sleep", "Sleep: eases the temperature overnight", Keys.Sleep, "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z", 0x7048C2),
+        ("Swing ↕", "Swing up and down", Keys.SwingVertical, "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4", 0x2F7FD8),
+        ("Swing ↔", "Swing left and right", Keys.SwingHorizontal, "M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4", 0x2F7FD8),
+        ("Display", "Display light on the unit", Keys.Display, "M4 6h16v10H4zM9 20h6M12 16v4", 0x0B8578),
     ];
 
     static readonly (string Key, string Name, string Icon)[] Styles =
@@ -89,8 +74,7 @@ public sealed partial class QuickPanel : Window
         public required Border Bar;
         public required TextBlock Name;
         public required Path[] Icon;
-        public AcUnit? Unit;      // null: the light or music sync
-        public bool IsMusic;
+        public DeviceSession? Device; // null: music sync
     }
 
     readonly IntPtr hwnd;
@@ -100,15 +84,18 @@ public sealed partial class QuickPanel : Window
     readonly BigBulb bulb = new();
     readonly AcFrontArt acArt = new();
     readonly SpeakerCone speaker = new();
-    readonly Viewbox bulbFrame, acFrame, speakerFrame;
+    readonly Path[] plug;
+    readonly Viewbox bulbFrame, acFrame, speakerFrame, plugFrame;
     readonly DispatcherQueueTimer saveTimer;
-    readonly Dictionary<string, int> lastFan = [];
+    readonly Dictionary<string, string> lastFan = []; // per unit, the speed to go back to when Auto is turned off
     Tab? current;
+    IReadOnlyList<Feature> builtFor = []; // what the shown tab's controls were made for
     bool syncing;
     long hiddenAt;
 
     static App Host => App.Instance!;
-    static LightSession Session => Host.Session;
+    static DeviceHub Hub => Host.Devices;
+    static MusicSync Sync => Host.Sync;
     static MusicPrefs Prefs => Host.Config.Music;
 
     public QuickPanel()
@@ -118,6 +105,9 @@ public sealed partial class QuickPanel : Window
         bulbFrame = new Viewbox { Height = 105, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 11, 0, 0), Child = bulb };
         acFrame = new Viewbox { Height = 120, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0), Child = acArt };
         speakerFrame = new Viewbox { Height = 150, VerticalAlignment = VerticalAlignment.Top, Child = speaker };
+        (plugFrame, plug) = Draw.LineIcon(DeviceLook.Plug, 92, 1.2);
+        plugFrame.VerticalAlignment = VerticalAlignment.Top;
+        plugFrame.Margin = new Thickness(0, 14, 0, 0);
         AppWindow.Title = AppInfo.Name;
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "icon.ico"));
         AppWindow.IsShownInSwitchers = false;
@@ -141,11 +131,11 @@ public sealed partial class QuickPanel : Window
         saveTimer.IsRepeating = false;
         saveTimer.Tick += (_, _) => SaveMusicPrefs();
 
-        Session.Changed += Refresh;
-        Session.MusicChanged += Refresh;
-        Host.Acs.Changed += Refresh;
-        Host.Acs.ListChanged += BuildTabs;
+        Hub.Changed += Refresh;
+        Hub.ListChanged += BuildTabs;
+        Sync.Changed += Refresh;
         Root.ActualThemeChanged += (_, _) => Refresh();
+        DeviceTabs.Sideways(TabScroll);
         BuildTabs();
     }
 
@@ -216,23 +206,28 @@ public sealed partial class QuickPanel : Window
         tabs.Clear();
         Tabs.Children.Clear();
         Tabs.ColumnDefinitions.Clear();
-        AddTab("Light", BulbIcon, null, false);
-        foreach (var u in Host.Acs.Units) AddTab(ShortName(u), SnowIcon, u, false);
-        AddTab("Music", NoteIcon, null, true);
-        current = tabs.FirstOrDefault(t => keep != null && t.Unit == keep.Unit && t.IsMusic == keep.IsMusic && t.Unit != null)
-               ?? tabs.FirstOrDefault(t => keep?.IsMusic == true && t.IsMusic)
-               ?? tabs[0];
-        ShowTab();
+        foreach (var d in Hub.Sessions) AddTab(TabName(d), DeviceLook.LineIcon(d.Kind), d);
+        if (Sync.Light != null) AddTab("Music", NoteIcon, null);
+        Tabs.MinWidth = tabs.Count * 72; // they share the width, and scroll once they'd get too narrow
+        current = tabs.FirstOrDefault(t => keep != null && t.Device == keep.Device) ?? tabs.FirstOrDefault();
+        bool any = current != null;
+        TabScroll.Visibility = Body.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+        if (any) ShowTab();
+        else Refresh();
     }
 
-    /// <summary>A short tab name for a unit: its name, or "AC 1", "AC 2" when it has none.</summary>
-    static string ShortName(AcUnit u)
+    /// <summary>A short tab name: "Light" for the only light, "AC 1", "AC 2" for units without a name.</summary>
+    static string TabName(DeviceSession d)
     {
-        if (!string.IsNullOrWhiteSpace(u.Name)) return u.Name.Trim();
-        return "AC " + (App.Instance!.Acs.Units.IndexOf(u) + 1);
+        var same = Hub.Of(d.Kind).ToList();
+        if (d.Kind == Kinds.Light && same.Count == 1) return "Light";
+        if (!string.IsNullOrWhiteSpace(d.Record.Name)) return d.Record.Name.Trim();
+        string what = d.Kind switch { Kinds.Light => "Light", Kinds.Climate => "AC", _ => "Device" };
+        return $"{what} {same.IndexOf(d) + 1}";
     }
 
-    void AddTab(string name, string icon, AcUnit? unit, bool music)
+    void AddTab(string name, string icon, DeviceSession? device)
     {
         var (box, strokes) = Draw.LineIcon(icon, 20);
         var dot = new Ellipse { Width = 8, Height = 8, StrokeThickness = 1.5, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -2, -5, 0) };
@@ -253,8 +248,8 @@ public sealed partial class QuickPanel : Window
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = face,
         };
         AutomationProperties.SetName(button, name);
-        ToolTipService.SetToolTip(button, unit?.DisplayName ?? (music ? "Music sync" : "Light"));
-        var tab = new Tab { Button = button, Face = face, Dot = dot, Bar = bar, Name = label, Icon = strokes, Unit = unit, IsMusic = music };
+        ToolTipService.SetToolTip(button, device?.Name ?? "Music sync");
+        var tab = new Tab { Button = button, Face = face, Dot = dot, Bar = bar, Name = label, Icon = strokes, Device = device };
         button.Click += (_, _) =>
         {
             current = tab;
@@ -273,11 +268,17 @@ public sealed partial class QuickPanel : Window
         updaters.Clear();
         titles.Clear();
         Controls.Children.Clear();
-        TempRow.Visibility = current.Unit != null ? Visibility.Visible : Visibility.Collapsed;
-        if (current.Unit is { } unit) BuildAc(unit);
-        else if (current.IsMusic) BuildMusic();
-        else BuildLight();
+        builtFor = current.Device?.Features ?? [];
+        TempRow.Visibility = current.Device is { Kind: Kinds.Climate } ac && ac.Has(Keys.TargetTemp) ? Visibility.Visible : Visibility.Collapsed;
+        switch (current.Device)
+        {
+            case null: BuildMusic(); break;
+            case { Kind: Kinds.Light } light: BuildLight(light); break;
+            case { Kind: Kinds.Climate } unit: BuildAc(unit); break;
+            case { } other: BuildOther(other); break;
+        }
         Refresh();
+        current.Button.StartBringIntoView();
     }
 
     // ------------------------------------------------------------ building blocks
@@ -314,20 +315,28 @@ public sealed partial class QuickPanel : Window
     static Color LightColour(LightState? st) =>
         st != null ? Color.FromArgb(255, st.Rgb.R, st.Rgb.G, st.Rgb.B) : Paint.Hex(0xFFC47E);
 
-    void BuildLight()
+    void BuildLight(DeviceSession light)
     {
         ArtHost.Content = bulbFrame;
+        if (light.Has(Keys.Brightness)) BuildBrightness(light);
+        if (light.Has(Keys.WhiteTemp)) BuildWarmth(light);
+        if (light.Has(Keys.Colour)) BuildColours(light);
+        var scenes = LightScenes.For(light.Features);
+        if (scenes.Count > 0) BuildScenes(light, scenes);
+    }
 
-        var bright = new FillSlider("Brightness", SunIcon) { Minimum = 1, Maximum = 100, LargeChange = 10 };
+    void BuildBrightness(DeviceSession light)
+    {
+        var bright = new FillSlider("Brightness", DeviceLook.Sun) { Minimum = 1, Maximum = 100, LargeChange = 10 };
         bright.ValueChanged += v =>
         {
-            var st = Session.Shown ?? new LightState();
-            Session.Submit(st.IsColour ? LightCommand.Colour(st.H, st.S, (int)v) : LightCommand.White((int)v, st.Temp));
+            var st = light.Light ?? new LightState();
+            light.Set(st.IsColour ? LightCommand.Colour(st.H, st.S, (int)v) : LightCommand.White((int)v, st.Temp));
         };
         Controls.Children.Add(bright);
         updaters.Add(p =>
         {
-            var st = Session.Shown;
+            var st = light.Light;
             bool on = st?.On == true;
             int level = Math.Max(1, LightLevel(st));
             var col = !on ? Grey : st!.IsColour ? LightColour(st) : Paint.Hex(0xE8A33C);
@@ -337,206 +346,249 @@ public sealed partial class QuickPanel : Window
             bright.IsEnabled = st != null;
         });
 
-        // Warmth: the track itself runs warm to cool, with just the grip. Moving it switches the light to white.
-        var warmth = new FillSlider("Warmth", WarmthIcon) { Minimum = 0, Maximum = 100, LargeChange = 10 };
+    }
+
+    /// <summary>Warmth: the track itself runs warm to cool, with just the grip. Moving it switches the light to white.</summary>
+    void BuildWarmth(DeviceSession light)
+    {
+        var warmth = new FillSlider("Warmth", DeviceLook.Warmth) { Minimum = 0, Maximum = 100, LargeChange = 10 };
         var warmTrack = Draw.Gradient(new(0, 0), new(1, 0), (0, Paint.Hex(0xF2A541)), (0.45, Paint.Hex(0xFFE2B8)), (0.65, Paint.Hex(0xFFF8EE)), (1, Paint.Hex(0xC9DDFB)));
-        warmth.ValueChanged += v => Session.Submit(LightCommand.White(Math.Max(1, LightLevel(Session.Shown)), (int)v));
+        warmth.ValueChanged += v => light.Set(LightCommand.White(Math.Max(1, LightLevel(light.Light)), (int)v));
         Controls.Children.Add(warmth);
         updaters.Add(p =>
         {
-            var st = Session.Shown;
+            var st = light.Light;
             int temp = st?.Temp ?? 0;
             if (!warmth.IsDragging) warmth.Value = temp;
             warmth.Text = WarmthName(temp);
             warmth.SetColours(p, warmTrack, null, Paint.Hex(0x1B1B1B));
             warmth.IsEnabled = st != null;
             if (st != null) warmth.Opacity = st.IsColour ? 0.6 : 1;
-            warmth.Visibility = st?.HasTemp == false ? Visibility.Collapsed : Visibility.Visible;
         });
+    }
 
+    void BuildColours(DeviceSession light)
+    {
         var swatches = new List<FrameworkElement>();
         foreach (var (name, rgb) in Hues)
         {
             var (hue, sat) = HueSat(rgb);
             var tile = new SwatchTile(name, Paint.Hex(rgb));
-            tile.Click += (_, _) => Session.Submit(LightCommand.Colour(hue, sat, Math.Max(1, LightLevel(Session.Shown))));
+            tile.Click += (_, _) => light.Set(LightCommand.Colour(hue, sat, Math.Max(1, LightLevel(light.Light))));
             updaters.Add(p =>
             {
-                var st = Session.Shown;
+                var st = light.Light;
                 tile.Show(p, st is { On: true, IsColour: true } && NearHue(st.H, hue, 6) && Math.Abs(st.S - sat) <= 8, TraySurface(p));
-                tile.IsEnabled = st != null && st.HasColour;
+                tile.IsEnabled = st != null;
             });
             swatches.Add(tile);
         }
         AddGroup("Colour", 8, swatches);
+    }
 
+    void BuildScenes(DeviceSession light, IReadOnlyList<LightScene> all)
+    {
         var scenes = new List<FrameworkElement>();
-        foreach (var scene in LightSession.Scenes)
+        foreach (var scene in all)
         {
             var tile = new ChipTile(scene.Name, SceneIcons.GetValueOrDefault(scene.Name), default, row: true, height: 40, labelSize: 13);
             AutomationProperties.SetName(tile, scene.Name + " scene");
-            tile.Click += (_, _) => Session.Submit(scene.Command);
+            tile.Click += (_, _) => light.Set(scene.Command);
             updaters.Add(p =>
             {
-                var st = Session.Shown;
-                var c = scene.Command;
-                bool active = st is { On: true } && (c.Kind == CommandKind.White
-                    ? !st.IsColour && st.Brightness == c.Brightness && st.Temp == c.Temp
-                    : st.IsColour && st.H == c.H && st.S == c.S && st.V == c.V);
+                var st = light.Light;
                 tile.Colour = p.Accent;
-                tile.Show(p, active, st != null, p.OnAccent);
+                tile.Show(p, scene.Matches(st), st != null, p.OnAccent);
             });
             scenes.Add(tile);
         }
         AddGroup("Scene", 3, scenes);
     }
 
-    void ShowLight(Palette p)
+    void ShowLight(DeviceSession light, Palette p)
     {
-        var st = Session.Shown;
-        bool on = st?.On == true;
+        var st = light.Light;
+        bool on = st?.On == true, dims = light.Has(Keys.Brightness);
         var c = LightColour(st);
-        string name = Session.Name;
-        string status = Session.StatusKind != "ok" || st == null ? Session.StatusText
-            : Session.MusicRunning ? "Following the music" : st.Describe();
+        string name = light.Name;
+        string status = light.StatusKind != "ok" || st == null ? light.StatusText
+            : Sync.Running && Sync.Light == light ? "Following the music" : dims ? st.Describe() : on ? "On" : "Off";
         if (on)
             SetStage(Paint.Hex(0x2A2A2E), Paint.Hex(0x141416),
                 Draw.Radial(new(0.5, 0.4), 0.7, 0.7, (0, Paint.WithAlpha(c, 0.4)), (0.45, Paint.WithAlpha(c, 0.1)), (0.7, Paint.WithAlpha(c, 0))),
                 name, status, true, "Turn the light off", st != null, p);
         else
             SetStage(Paint.Hex(0x3A3B3F), Paint.Hex(0x242528), null, name, status, false, "Turn the light on", st != null, p);
-        bulb.Show(on, c, LightLevel(st) / 100.0);
-        AutomationProperties.SetName(ArtHost, on ? $"Light bulb glowing at {LightLevel(st)}%" : "Light bulb, off");
+        bulb.Show(on, c, dims ? LightLevel(st) / 100.0 : 1);
+        AutomationProperties.SetName(ArtHost, !on ? "Light bulb, off" : dims ? $"Light bulb glowing at {LightLevel(st)}%" : "Light bulb, on");
         SetWash(c, on);
     }
 
     // ------------------------------------------------------------ air conditioners
 
-    void BuildAc(AcUnit unit)
+    void BuildAc(DeviceSession unit)
     {
         ArtHost.Content = acFrame;
-
-        // Fan speed, with Auto beside it. Dragging picks a manual speed and turns Auto off.
-        var fan = new FillSlider("Fan", FanIcon) { Minimum = 1, Maximum = 5, LargeChange = 1 };
-        fan.ValueChanged += v =>
+        if (unit.Features.Find<ChoiceFeature>(Keys.FanSpeed) is { } fan)
         {
-            lastFan[unit.Id] = (int)v;
-            unit.Set(("WdSpd", (int)v));
-        };
-        var auto = new ChipTile("Auto", null, Ice, height: 48, labelSize: 13) { Width = 64 };
+            // Numbered speeds get a slider; speeds with names of their own get tiles.
+            var speeds = fan.Options.Where(o => o.Value != "auto").ToList();
+            if (speeds.Count > 1 && speeds.All(o => int.TryParse(o.Value, out _))) BuildFan(unit, speeds, fan.Options.Count > speeds.Count);
+            else AddChoice(unit, fan, Ice);
+        }
+
+        if (unit.Features.Find<ChoiceFeature>(Keys.Mode) is { } mode)
+            AddChoice(unit, mode, Ice, o => (DeviceLook.Mode(o.Value).Icon, Paint.Hex(DeviceLook.Mode(o.Value).Tile)));
+
+        var options = new List<FrameworkElement>();
+        foreach (var (name, says, key, icon, colour) in Options)
+        {
+            var feature = unit.Features.FirstOrDefault(f => f.Key == key);
+            if (feature is ToggleFeature || (feature is ChoiceFeature c && c.Options.Any(o => o.Value == "swing")))
+                options.Add(OptionTile(unit, feature, name, says, icon, Paint.Hex(colour)));
+        }
+        if (options.Count > 0) AddGroup("Options", 3, options);
+    }
+
+    /// <summary>Fan speed, with Auto beside it. Dragging picks a manual speed and turns Auto off.</summary>
+    void BuildFan(DeviceSession unit, List<Choice> speeds, bool hasAuto)
+    {
+        string Last() => lastFan.GetValueOrDefault(unit.Id, speeds[speeds.Count / 2].Value);
+        var fan = new FillSlider("Fan", DeviceLook.Fan) { Minimum = 1, Maximum = speeds.Count, LargeChange = 1 };
+        fan.ValueChanged += v => unit.Set(Keys.FanSpeed, speeds[(int)v - 1].Value);
+        var auto = new ChipTile("Auto", null, Ice, height: 48, labelSize: 13) { Width = 64, Visibility = hasAuto ? Visibility.Visible : Visibility.Collapsed };
         AutomationProperties.SetName(auto, "Fan auto");
-        auto.Click += (_, _) => ToggleFanAuto(unit);
+        auto.Click += (_, _) => unit.Set(Keys.FanSpeed, unit.Shown?.Text(Keys.FanSpeed) == "auto" ? Last() : "auto");
         Grid.SetColumn(auto, 1);
         Controls.Children.Add(new Grid
         {
-            ColumnSpacing = 8,
+            ColumnSpacing = hasAuto ? 8 : 0,
             ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
             Children = { fan, auto },
         });
         updaters.Add(p =>
         {
-            var st = unit.Shown;
-            int speed = st?.FanSpeed ?? 3;
-            bool isAuto = speed == 0;
-            if (!isAuto) lastFan[unit.Id] = speed;
-            int shown = isAuto ? lastFan.GetValueOrDefault(unit.Id, 3) : speed;
-            if (!fan.IsDragging) fan.Value = shown;
-            fan.Text = st == null ? "" : isAuto ? "Auto" : AcState.FanNames[speed];
+            string? now = unit.Shown?.Text(Keys.FanSpeed);
+            int at = speeds.FindIndex(o => o.Value == now);
+            if (at >= 0) lastFan[unit.Id] = now!;
+            bool isAuto = at < 0;
+            if (!fan.IsDragging) fan.Value = 1 + (isAuto ? Math.Max(0, speeds.FindIndex(o => o.Value == Last())) : at);
+            fan.Text = now == null ? "" : isAuto ? "Auto" : speeds[at].Name;
             fan.SetColours(p, null, FillSlider.FillOf(isAuto ? Grey : Ice), p.Text);
-            fan.IsEnabled = st != null;
-            if (st != null) fan.Opacity = isAuto ? 0.75 : 1;
-            auto.Show(p, isAuto && st != null, st != null);
+            fan.IsEnabled = now != null;
+            if (now != null) fan.Opacity = isAuto ? 0.75 : 1;
+            auto.Show(p, isAuto && now != null, now != null);
         });
-
-        var modes = new List<FrameworkElement>();
-        for (int m = 0; m < Modes.Length; m++)
-        {
-            int mode = m;
-            var tile = new ChipTile(AcState.ModeNames[m], Modes[m].Icon, Paint.Hex(Modes[m].Colour));
-            tile.Click += (_, _) => unit.Set(("Mod", mode));
-            updaters.Add(p => tile.Show(p, unit.Shown?.Mode == mode && unit.Shown != null, unit.Shown != null));
-            modes.Add(tile);
-        }
-        AddGroup("Mode", 5, modes);
-
-        var options = new List<FrameworkElement>();
-        foreach (var (name, says, key, icon, colour) in Options)
-        {
-            var tile = new ChipTile(name, icon, Paint.Hex(colour), row: true, height: 44, labelSize: 13);
-            tile.Click += (_, _) => ToggleOption(unit, key);
-            updaters.Add(p =>
-            {
-                var st = unit.Shown;
-                bool on = st != null && IsOptionOn(st, key);
-                // Turbo only works in Cool and Heat, as on the Climate page.
-                bool usable = st != null && (key != "Tur" || st.Mode is AcState.Cool or AcState.Heat);
-                tile.Show(p, on && usable, usable);
-                AutomationProperties.SetName(tile, $"{says} ({(on ? "on" : "off")})");
-                ToolTipService.SetToolTip(tile, key == "Tur" && st != null && !usable ? "Turbo: only in Cool and Heat" : says);
-            });
-            options.Add(tile);
-        }
-        AddGroup("Options", 3, options);
     }
 
-    static bool IsOptionOn(AcState st, string key) => key switch
+    /// <summary>A toggle as a tile, or a louvre that swings or not.</summary>
+    ChipTile OptionTile(DeviceSession device, Feature f, string name, string says, string? icon, Color colour)
     {
-        "SwUpDn" => st.Get(key) == 1 || st.Get(key) is >= 7 and <= 11,
-        "SwingLfRig" => st.Get(key) == 1,
-        _ => st.Is(key),
-    };
-
-    static void ToggleOption(AcUnit unit, string key)
-    {
-        if (unit.Shown is not { } st) return;
-        bool turnOn = !IsOptionOn(st, key);
-        // Quiet uses 2 for "on" (1 is an automatic mode on some units). Turbo and Quiet switch each other off, as on the unit.
-        if (key == "Tur" && turnOn) unit.Set(("Tur", 1), ("Quiet", 0));
-        else if (key == "Quiet" && turnOn) unit.Set(("Quiet", 2), ("Tur", 0));
-        // Swing: 1 swings; turning it off lets the unit choose the direction.
-        else unit.Set((key, turnOn ? 1 : 0));
-    }
-
-    void ShowAc(AcUnit unit, Palette p)
-    {
-        var st = unit.Shown;
-        bool on = st?.On == true, heat = st?.Mode == AcState.Heat, usesTemp = st?.UsesSetTemp ?? false;
-        var modeCol = Paint.Hex(Modes[st?.Mode ?? AcState.Cool].Colour);
-        string doing = st == null ? "" : !on ? "off" : st.Mode switch
+        bool IsOn() => f is ChoiceFeature ? device.Shown?.Text(f.Key)?.StartsWith("swing") == true : device.Shown?.Bool(f.Key) == true;
+        var tile = new ChipTile(name, icon, colour, row: true, height: 44, labelSize: 13);
+        tile.Click += (_, _) =>
         {
-            AcState.Cool => "cooling", AcState.Heat => "heating", AcState.Dry => "drying", AcState.Fan => "fan only", _ => "auto",
+            if (device.Shown == null) return;
+            // Turning a swing off lets the unit choose the direction.
+            if (f is ChoiceFeature) device.Set(f.Key, IsOn() ? "default" : "swing");
+            else device.Toggle(f.Key);
         };
+        updaters.Add(p =>
+        {
+            bool on = IsOn(), usable = device.Shown != null && f.WorksIn(device.Shown);
+            tile.Show(p, on && usable, usable);
+            AutomationProperties.SetName(tile, $"{says} ({(on ? "on" : "off")})");
+            ToolTipService.SetToolTip(tile, device.Shown != null && !usable ? $"{f.Name}: only in {device.Features.ModeNames(f)}" : says);
+        });
+        return tile;
+    }
+
+    /// <summary>A choice as a group of tiles, one per option.</summary>
+    void AddChoice(DeviceSession device, ChoiceFeature f, Color colour, Func<Choice, (string Icon, Color Colour)>? look = null)
+    {
+        var tiles = new List<FrameworkElement>();
+        foreach (var option in f.Options)
+        {
+            var tile = look?.Invoke(option) is { } l
+                ? new ChipTile(option.Name, l.Icon, l.Colour)
+                : new ChipTile(option.Name, null, colour, row: true, height: 40, labelSize: 13);
+            tile.Click += (_, _) => device.Set(f.Key, option.Value);
+            updaters.Add(p => tile.Show(p, device.Shown?.Text(f.Key) == option.Value, device.Shown != null && f.WorksIn(device.Shown)));
+            tiles.Add(tile);
+        }
+        AddGroup(f.Name, f.Options.Count <= 5 ? f.Options.Count : 4, tiles);
+    }
+
+    void ShowAc(DeviceSession unit, Palette p)
+    {
+        var st = unit.Climate;
+        var range = unit.Features.Find<RangeFeature>(Keys.TargetTemp);
+        bool on = st?.On == true, heat = st?.Heating == true, usesTemp = st != null && range?.WorksIn(unit.Shown) == true;
+        string mode = st?.Mode ?? ClimateModes.Cool;
+        string modeName = unit.Features.Find<ChoiceFeature>(Keys.Mode)?.Options.FirstOrDefault(o => o.Value == mode)?.Name ?? ClimateModes.Name(mode);
+        var modeCol = Paint.Hex(DeviceLook.Mode(mode).Tile);
         string status = unit.StatusKind != "ok" || st == null ? unit.StatusText
-            : st.RoomTemp is { } room ? $"Room {room} °C · {doing}" : char.ToUpper(doing[0]) + doing[1..];
-        string label = $"Turn {unit.DisplayName} {(on ? "off" : "on")}";
-        if (on && heat) SetStage(Paint.Hex(0xC4702E), Paint.Hex(0xF5A35B), null, unit.DisplayName, status, true, label, true, p);
-        else if (on) SetStage(Paint.Hex(0x2C6CB8), Paint.Hex(0x5BB4F5), null, unit.DisplayName, status, true, label, true, p);
-        else SetStage(Paint.Hex(0x4A4F57), Paint.Hex(0x2B2E33), null, unit.DisplayName, status, false, label, st != null, p);
-        acArt.Show(on, st?.SetTemp, heat);
-        AutomationProperties.SetName(ArtHost, $"{unit.DisplayName}{(on ? ", running" : ", off")}");
+            : st.Room is { } room ? $"Room {room} °C · {st.Doing}" : char.ToUpper(st.Doing[0]) + st.Doing[1..];
+        string label = $"Turn {unit.Name} {(on ? "off" : "on")}";
+        if (on && heat) SetStage(Paint.Hex(0xC4702E), Paint.Hex(0xF5A35B), null, unit.Name, status, true, label, true, p);
+        else if (on) SetStage(Paint.Hex(0x2C6CB8), Paint.Hex(0x5BB4F5), null, unit.Name, status, true, label, true, p);
+        else SetStage(Paint.Hex(0x4A4F57), Paint.Hex(0x2B2E33), null, unit.Name, status, false, label, st != null, p);
+        acArt.Show(on, st?.Target, heat);
+        AutomationProperties.SetName(ArtHost, $"{unit.Name}{(on ? ", running" : ", off")}");
         SetWash(modeCol, on);
 
         TempRow.Background = Palette.B(p.Tile);
         TempRow.BorderBrush = Palette.B(p.TileStroke);
         TempDown.Background = TempUp.Background = Palette.B(p.TileButton);
-        TempValue.Text = st != null ? $"{st.SetTemp}°" : "--";
+        TempValue.Text = st?.Target is { } t ? $"{t}°" : "--";
         TempValue.Foreground = Palette.B(on && usesTemp ? modeCol : p.Text);
         TempCaption.Foreground = Palette.B(p.Text3);
-        TempCaption.Text = st == null ? "Connecting" : !usesTemp ? $"Not used in {AcState.ModeNames[st.Mode]}"
-            : on ? $"Target · {AcState.ModeNames[st.Mode]}" : "Off · target";
-        TempDown.IsEnabled = usesTemp && st!.SetTemp > AcState.MinTemp;
-        TempUp.IsEnabled = usesTemp && st!.SetTemp < AcState.MaxTemp;
+        TempCaption.Text = st == null ? "Connecting" : !usesTemp ? $"Not used in {modeName}"
+            : on ? mode.Length > 0 ? $"Target · {modeName}" : "Target" : "Off · target";
+        TempDown.IsEnabled = usesTemp && st!.Target > range!.Min;
+        TempUp.IsEnabled = usesTemp && st!.Target < range!.Max;
     }
 
-    void ToggleFanAuto(AcUnit unit)
+    // ------------------------------------------------------------ any other device
+
+    /// <summary>Sliders, then switches, then choices. What it measures is in the line under its name.</summary>
+    void BuildOther(DeviceSession device)
     {
-        if (unit.Shown is not { } st) return;
-        if (st.FanSpeed == 0) unit.Set(("WdSpd", lastFan.GetValueOrDefault(unit.Id, 3)));
-        else
+        ArtHost.Content = plugFrame;
+        foreach (var f in device.Features.OfType<RangeFeature>())
         {
-            lastFan[unit.Id] = st.FanSpeed;
-            unit.Set(("WdSpd", 0));
+            var slider = new FillSlider(f.Name) { Minimum = f.Min, Maximum = f.Max, SmallChange = Math.Max(1, f.Step), LargeChange = Math.Max(1, (f.Max - f.Min) / 10) };
+            slider.ValueChanged += v => device.Set(f.Key, (int)v);
+            Controls.Children.Add(slider);
+            updaters.Add(p =>
+            {
+                int? v = device.Shown?.Int(f.Key);
+                if (!slider.IsDragging) slider.Value = v ?? f.Min;
+                slider.Text = v is { } n ? FeatureText.Value(n, f.Unit) : "";
+                slider.SetColours(p, null, FillSlider.FillOf(device.Shown?.On == true ? Teal : Grey), p.Text);
+                slider.IsEnabled = v != null && f.WorksIn(device.Shown);
+            });
         }
+        var switches = device.Features.OfType<ToggleFeature>().Where(f => f.Key != Keys.Power)
+            .Select(f => (FrameworkElement)OptionTile(device, f, f.Name, f.Name, null, Teal)).ToList();
+        if (switches.Count > 0) AddGroup("Options", 2, switches);
+        foreach (var f in device.Features.OfType<ChoiceFeature>()) AddChoice(device, f, Teal);
+    }
+
+    void ShowOther(DeviceSession device, Palette p)
+    {
+        var st = device.Shown;
+        bool hasPower = device.Has(Keys.Power), on = st != null && (st.On || !hasPower);
+        var parts = new List<string>();
+        if (hasPower) parts.Add(on ? "On" : "Off");
+        foreach (var f in device.Features.OfType<SensorFeature>())
+            if (st?.Int(f.Key) is { } v) parts.Add($"{f.Name} {FeatureText.Value(v, f.Unit)}");
+        string status = device.StatusKind != "ok" || st == null ? device.StatusText : string.Join(" · ", parts);
+        if (on) SetStage(Paint.Hex(0x1F6F68), Paint.Hex(0x2F9C92), null, device.Name, status, true, $"Turn {device.Name} off", hasPower, p);
+        else SetStage(Paint.Hex(0x4A4F57), Paint.Hex(0x2B2E33), null, device.Name, status, false, $"Turn {device.Name} on", hasPower && st != null, p);
+        Draw.Tint(plug, on ? Paint.Hex(0xFFFFFF) : Paint.Hex(0xFFFFFF, 0x80));
+        AutomationProperties.SetName(ArtHost, $"{device.Name}{(on ? ", on" : ", off")}");
+        SetWash(Teal, on);
     }
 
     // ------------------------------------------------------------ music sync
@@ -636,8 +688,8 @@ public sealed partial class QuickPanel : Window
 
     void ShowMusic(Palette p)
     {
-        bool running = Session.MusicRunning || Session.MusicKind == "busy";
-        string status = Session.MusicKind == "error" ? Session.MusicText
+        bool running = Sync.Running || Sync.Kind == "busy";
+        string status = Sync.Kind == "error" ? Sync.Text
             : running ? $"Listening · {Prefs.Fps} updates a second" : "Stopped";
         if (running)
             SetStage(Paint.Hex(0x24202E), Paint.Hex(0x121116),
@@ -654,7 +706,16 @@ public sealed partial class QuickPanel : Window
 
     void Refresh()
     {
-        if (current == null) return;
+        if (current is { Device: { } shown } && !builtFor.SequenceEqual(shown.Features))
+        {
+            ShowTab(); // after its first read a device can turn out to do less
+            return;
+        }
+        if ((Sync.Light != null) != tabs.Any(t => t.Device == null))
+        {
+            BuildTabs();
+            return;
+        }
         syncing = true;
         try
         {
@@ -665,7 +726,7 @@ public sealed partial class QuickPanel : Window
             foreach (var t in tabs)
             {
                 bool sel = t == current;
-                bool on = t.Unit != null ? t.Unit.Shown?.On == true : t.IsMusic ? Session.MusicRunning : Session.Shown?.On == true;
+                bool on = t.Device != null ? t.Device.Shown?.On == true : Sync.Running;
                 t.Face.Background = Palette.B(sel ? (p.Dark ? Paint.Hex(0x3A3A3A) : Paint.Hex(0xFFFFFF)) : Paint.Hex(0, 0));
                 t.Bar.Background = Palette.B(sel ? p.Accent : Paint.Hex(0, 0));
                 t.Name.Foreground = Palette.B(sel ? p.Text : p.Text2);
@@ -676,18 +737,21 @@ public sealed partial class QuickPanel : Window
                 AutomationProperties.SetItemStatus(t.Button, (sel ? "Selected" : "") + (on ? (sel ? ", on" : "On") : ""));
             }
 
-            if (current.Unit is { } unit) ShowAc(unit, p);
-            else if (current.IsMusic) ShowMusic(p);
-            else ShowLight(p);
+            switch (current)
+            {
+                case null: break;
+                case { Device: null }: ShowMusic(p); break;
+                case { Device: { Kind: Kinds.Light } light }: ShowLight(light, p); break;
+                case { Device: { Kind: Kinds.Climate } unit }: ShowAc(unit, p); break;
+                case { Device: { } other }: ShowOther(other, p); break;
+            }
             foreach (var t in titles) t.Foreground = Palette.B(p.Text3);
             foreach (var update in updaters) update(p);
 
             // Footer
-            var devices = Host.Devices.Sessions;
-            int total = devices.Count, connected = devices.Count(d => d.StatusKind == "ok");
-            bool waiting = devices.Any(d => d.StatusKind == "busy");
-            FooterText.Text = total == 0 ? "No devices yet" : connected == total ? "All devices connected" : waiting ? "Connecting…" : $"{connected} of {total} devices connected";
-            FooterDot.Fill = Palette.B(total > 0 && connected == total ? green : waiting ? p.Text3 : (p.Dark ? Paint.Hex(0xFCE100) : Paint.Hex(0x9D5D00)));
+            var (text, all, waiting) = DeviceLook.Connected(Hub.Sessions, "All devices connected");
+            FooterText.Text = text;
+            FooterDot.Fill = Palette.B(all ? green : waiting ? p.Text3 : (p.Dark ? Paint.Hex(0xFCE100) : Paint.Hex(0x9D5D00)));
         }
         finally
         {
@@ -710,6 +774,7 @@ public sealed partial class QuickPanel : Window
         PowerFace.Background = Palette.B(on ? p.Accent : Paint.Hex(0xFFFFFF, 0xEB));
         PowerFace.BorderBrush = Palette.B(on ? p.Accent : Paint.Hex(0, 0x14));
         PowerIcon.Foreground = Palette.B(on ? p.OnAccent : Paint.Hex(0x1B1B1B));
+        PowerButton.Visibility = current?.Device?.Has(Keys.Power) == false ? Visibility.Collapsed : Visibility.Visible;
         PowerButton.IsEnabled = canPower;
         PowerButton.Opacity = canPower ? 1 : 0.6;
         AutomationProperties.SetName(PowerButton, powerLabel);
@@ -721,9 +786,8 @@ public sealed partial class QuickPanel : Window
 
     void Power_Click(object sender, RoutedEventArgs e)
     {
-        if (current?.Unit is { } unit) unit.TogglePower();
-        else if (current?.IsMusic == true) Session.ToggleMusic();
-        else if (Session.Shown != null) Session.TogglePower();
+        if (current is { Device: null }) Sync.Toggle();
+        else if (current?.Device is { Shown: not null } device) device.TogglePower();
         Refresh();
     }
 
@@ -732,8 +796,8 @@ public sealed partial class QuickPanel : Window
 
     void NudgeTemp(int delta)
     {
-        if (current?.Unit is not { Shown: { } st } unit) return;
-        unit.Set(("SetTem", Math.Clamp(st.SetTemp + delta, AcState.MinTemp, AcState.MaxTemp)), ("TemUn", 0));
+        if (current?.Device is not { } unit || unit.Climate?.Target is not { } target) return;
+        unit.Set(Keys.TargetTemp, target + delta * Math.Max(1, unit.Features.Find<RangeFeature>(Keys.TargetTemp)?.Step ?? 1));
     }
 
     static void SaveMusicPrefs()
@@ -745,10 +809,10 @@ public sealed partial class QuickPanel : Window
     void Open_Click(object sender, RoutedEventArgs e)
     {
         HidePanel();
-        if (current?.Unit is { } unit) Host.Window.ShowAc(unit);
+        if (current?.Device is { } device) Host.Window.ShowDevice(device);
         else
         {
-            Host.Window.ShowPage(current?.IsMusic == true ? "music" : "light");
+            Host.Window.ShowPage(current != null ? "music" : "home");
             Host.Window.ShowAndFocus();
         }
     }

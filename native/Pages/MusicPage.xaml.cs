@@ -73,7 +73,7 @@ public sealed partial class MusicPage : Page
     }
     bool previewRunning;
 
-    static LightSession Session => App.Instance!.Session;
+    static MusicSync Music => App.Instance!.Sync;
     static MusicPrefs Prefs => App.Instance!.Config.Music;
 
     public MusicPage()
@@ -103,9 +103,9 @@ public sealed partial class MusicPage : Page
 
         syncing = false;
         LoadPrefs();
-        Session.MusicChanged += SyncState;
-        Session.Changed += SyncState;
-        Session.MusicFrame += OnFrame;
+        Music.Changed += SyncState;
+        App.Instance!.Devices.Changed += SyncState;
+        Music.Frame += OnFrame;
         Loaded += (_, _) =>
         {
             visible = true;
@@ -304,20 +304,46 @@ public sealed partial class MusicPage : Page
         SavePrefs();
     }
 
+    /// <summary>The list of lights that can follow music, shown when there's a choice.</summary>
+    void LoadLights()
+    {
+        var lights = Music.Lights;
+        LightPanel.Visibility = lights.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        bool same = LightBox.Items.OfType<ComboBoxItem>().Select(i => (i.Tag, i.Content as string)).SequenceEqual(lights.Select(l => ((object)l, (string?)l.Name)));
+        syncing = true;
+        if (!same)
+        {
+            LightBox.Items.Clear();
+            foreach (var l in lights) LightBox.Items.Add(new ComboBoxItem { Content = l.Name, Tag = l });
+        }
+        LightBox.SelectedItem = LightBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag == Music.Light);
+        LightBox.IsEnabled = !Music.Running;
+        syncing = false;
+    }
+
+    void Light_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (syncing || LightBox.SelectedItem is not ComboBoxItem { Tag: DeviceSession light }) return;
+        Prefs.Light = light.Id;
+        SavePrefs();
+        SyncState();
+    }
+
     // ------------------------------------------------------------ running
 
     void Start_Click(object sender, RoutedEventArgs e)
     {
         MusicError.IsOpen = false;
         MusicError.Visibility = Visibility.Collapsed;
-        Session.ToggleMusic();
+        Music.Toggle();
         SyncState();
     }
 
     void SyncState()
     {
-        bool live = Session.MusicRunning || Session.MusicKind == "busy" || previewRunning;
-        string kind = Session.MusicKind;
+        LoadLights();
+        bool live = Music.Running || Music.Kind == "busy" || previewRunning;
+        string kind = Music.Kind;
         var p = Palette.For(this);
         var main = MainColour(Prefs.Style);
 
@@ -334,7 +360,7 @@ public sealed partial class MusicPage : Page
 
         if (kind == "error")
         {
-            MusicError.Message = Session.MusicText;
+            MusicError.Message = Music.Text;
             MusicError.IsOpen = true;
             MusicError.Visibility = Visibility.Visible;
         }
@@ -352,10 +378,10 @@ public sealed partial class MusicPage : Page
             ? Draw.Radial(new(0.5, 0.34), 0.7, 0.6, (0, Paint.WithAlpha(main, 0.33)), (0.45, Paint.WithAlpha(main, 0.094)), (0.75, Paint.WithAlpha(main, 0)))
             : null;
         string styleName = Styles.FirstOrDefault(s => s.Key == Prefs.Style).Name ?? "Spectrum";
-        var st = Session.Shown;
+        var st = Music.Light?.Light;
         if (live)
         {
-            Headline.Text = previewRunning ? "Listening to Stereo Mix" : Session.MusicText;
+            Headline.Text = previewRunning ? "Listening to Stereo Mix" : Music.Text;
             if (previewRunning) ShowLightNow(MainColour(Prefs.Style));
             StatusLine.Text = $"{styleName} · {Prefs.Fps} updates a second";
         }
@@ -363,7 +389,7 @@ public sealed partial class MusicPage : Page
         {
             Headline.Text = kind == "error" ? "Couldn't start" : "Stopped";
             StatusLine.Text = st == null ? "Start it to make the light follow the music."
-                : $"The light is {st.Describe().Replace(" · ", ", ").ToLowerInvariant()}.";
+                : $"{(Music.Lights.Count > 1 ? Music.Light!.Name : "The light")} is {st.Describe().Replace(" · ", ", ").ToLowerInvariant()}.";
             ShowLightNow(st?.On == true ? ToColor(st.Rgb) : Paint.Hex(0x6B6B6B));
         }
         AutomationProperties.SetName(Stage, live ? $"Music sync running: {styleName}" : "Music sync stopped");
@@ -382,7 +408,7 @@ public sealed partial class MusicPage : Page
 
     void OnFrame(MusicFrame f)
     {
-        if (!visible || !Session.MusicRunning) return;
+        if (!visible || !Music.Running) return;
         ShowLightNow(ToColor(ColorMath.HsvToRgb(f.H, f.S, Math.Max(0.35, f.V))));
     }
 }

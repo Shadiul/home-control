@@ -16,35 +16,18 @@ sealed class RelayCommand(Action run) : ICommand
 sealed class Tray : IDisposable
 {
     readonly TaskbarIcon icon;
-    readonly MenuFlyoutItem powerItem, musicItem;
-    readonly MenuFlyoutSeparator acSeparator = new();
-    readonly List<(AcUnit Unit, MenuFlyoutSubItem Menu, MenuFlyoutItem Power)> acItems = [];
-    readonly MenuFlyout menu;
+    /// <summary>The menu items that show a device's state. Sub: its submenu, when it has one. Power: when it can be switched.</summary>
+    readonly List<(DeviceSession Device, MenuFlyoutSubItem? Sub, MenuFlyoutItem? Power)> live = [];
+    readonly MenuFlyout menu = new();
     readonly App app;
+    MenuFlyoutItem? musicItem;
+    string builtFor = "";
 
     public bool IsCreated => icon.IsCreated;
 
     public Tray(App app)
     {
         this.app = app;
-        menu = new MenuFlyout();
-        menu.Items.Add(new MenuFlyoutItem { Text = "Open Home Control", Command = OnUi(app.Window.ShowAndFocus) });
-        menu.Items.Add(new MenuFlyoutSeparator());
-        powerItem = new MenuFlyoutItem { Text = "Turn on", Command = OnUi(app.Session.TogglePower) };
-        menu.Items.Add(powerItem);
-        var scenes = new MenuFlyoutSubItem { Text = "Scenes" };
-        foreach (var s in LightSession.Scenes)
-        {
-            var cmd = s.Command;
-            scenes.Items.Add(new MenuFlyoutItem { Text = s.Name, Command = OnUi(() => app.Session.Submit(cmd)) });
-        }
-        menu.Items.Add(scenes);
-        musicItem = new MenuFlyoutItem { Text = "Start music sync", Command = OnUi(app.Session.ToggleMusic) };
-        menu.Items.Add(musicItem);
-        menu.Items.Add(acSeparator);
-        menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(new MenuFlyoutItem { Text = "Quit", Command = OnUi(app.Quit) });
-
         icon = new TaskbarIcon
         {
             ToolTipText = AppInfo.Name,
@@ -54,57 +37,117 @@ sealed class Tray : IDisposable
             NoLeftClickDelay = true,
             LeftClickCommand = OnUi(app.ToggleQuickPanel),
         };
+        Update();
         icon.ForceCreate(false); // false: don't put the app in Windows' efficiency mode (music sync needs the CPU)
 
-        app.Session.Changed += Update;
-        app.Session.MusicChanged += Update;
-        app.Acs.Changed += Update;
-        app.Acs.ListChanged += BuildAcItems;
-        BuildAcItems();
-    }
-
-    /// <summary>One submenu per air conditioner, between music sync and Quit.</summary>
-    void BuildAcItems()
-    {
-        foreach (var (_, m, _) in acItems) menu.Items.Remove(m);
-        acItems.Clear();
-        int at = menu.Items.IndexOf(acSeparator) + 1;
-        foreach (var u in app.Acs.Units)
-        {
-            var unit = u;
-            var sub = new MenuFlyoutSubItem { Text = unit.DisplayName };
-            var power = new MenuFlyoutItem { Text = "Turn on", Command = OnUi(unit.TogglePower) };
-            sub.Items.Add(power);
-            sub.Items.Add(new MenuFlyoutItem
-            {
-                Text = "Cool to 24 °C",
-                Command = OnUi(() => unit.Set(("Pow", 1), ("Mod", AcState.Cool), ("SetTem", 24), ("TemUn", 0))),
-            });
-            sub.Items.Add(new MenuFlyoutSeparator());
-            sub.Items.Add(new MenuFlyoutItem { Text = "More settings…", Command = OnUi(() => app.Window.ShowAc(unit)) });
-            menu.Items.Insert(at++, sub);
-            acItems.Add((unit, sub, power));
-        }
-        acSeparator.Visibility = acItems.Count > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-        Update();
+        app.Devices.Changed += Update;
+        app.Devices.ListChanged += Update;
+        app.Sync.Changed += Update;
     }
 
     /// <summary>Tray clicks can arrive on the icon's message thread: run actions on the UI thread.</summary>
     RelayCommand OnUi(Action action) => new(() => app.UI.TryEnqueue(() => action()));
 
+    /// <summary>What the menu is made of: the devices and what they can do (certain after their first read), and music sync.</summary>
+    string Layout() => string.Join("|", app.Devices.Sessions.Select(d => d.Id + ":" + string.Join(",", d.Features.Select(f => f.Key)))) + (app.Sync.Light != null);
+
+    /// <summary>The only light's power and scenes are right on the menu; every other device has a submenu of its own.</summary>
+    void Build()
+    {
+        menu.Items.Clear();
+        live.Clear();
+        musicItem = null;
+        menu.Items.Add(new MenuFlyoutItem { Text = "Open Home Control", Command = OnUi(app.Window.ShowAndFocus) });
+        menu.Items.Add(new MenuFlyoutSeparator());
+
+        var lights = app.Devices.Of(Kinds.Light).ToList();
+        var single = lights.Count == 1 ? lights[0] : null;
+        if (single != null) live.Add((single, null, AddActions(single, menu.Items)));
+        if (app.Sync.Light != null)
+        {
+            musicItem = new MenuFlyoutItem { Command = OnUi(app.Sync.Toggle) };
+            menu.Items.Add(musicItem);
+        }
+        Separate();
+
+        foreach (var device in app.Devices.Sessions.Where(d => d != single))
+        {
+            var sub = new MenuFlyoutSubItem();
+            var power = AddActions(device, sub.Items);
+            if (sub.Items.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
+            sub.Items.Add(new MenuFlyoutItem { Text = "More settings…", Command = OnUi(() => app.Window.ShowDevice(device)) });
+            menu.Items.Add(sub);
+            live.Add((device, sub, power));
+        }
+        Separate();
+        menu.Items.Add(new MenuFlyoutItem { Text = "Quit", Command = OnUi(app.Quit) });
+    }
+
+    void Separate()
+    {
+        if (menu.Items[^1] is not MenuFlyoutSeparator) menu.Items.Add(new MenuFlyoutSeparator());
+    }
+
+    /// <summary>A device's quick actions. Returns its power item, or null when it can't be switched.</summary>
+    MenuFlyoutItem? AddActions(DeviceSession device, IList<MenuFlyoutItemBase> items)
+    {
+        MenuFlyoutItem? power = null;
+        if (device.Has(Keys.Power))
+        {
+            power = new MenuFlyoutItem { Command = OnUi(device.TogglePower) };
+            items.Add(power);
+        }
+        if (device.Kind == Kinds.Light && LightScenes.For(device.Features) is { Count: > 0 } offered)
+        {
+            var scenes = new MenuFlyoutSubItem { Text = "Scenes" };
+            foreach (var s in offered) scenes.Items.Add(new MenuFlyoutItem { Text = s.Name, Command = OnUi(() => device.Set(s.Command)) });
+            items.Add(scenes);
+        }
+        if (device.Kind == Kinds.Climate && device.Has(Keys.TargetTemp)
+            && device.Features.Find<ChoiceFeature>(Keys.Mode)?.Options.Any(o => o.Value == ClimateModes.Cool) == true)
+            items.Add(new MenuFlyoutItem
+            {
+                Text = "Cool to 24 °C",
+                Command = OnUi(() => device.Set(new Dictionary<string, object>
+                {
+                    [Keys.Power] = true, [Keys.Mode] = ClimateModes.Cool, [Keys.TargetTemp] = 24,
+                })),
+            });
+        return power;
+    }
+
     void Update()
     {
-        var st = app.Session.Shown;
-        powerItem.Text = st?.On == true ? "Turn off" : "Turn on";
-        musicItem.Text = app.Session.MusicRunning ? "Stop music sync" : "Start music sync";
-        icon.ToolTipText = st == null ? AppInfo.Name : $"{AppInfo.Name} · Light: {st.Describe()}";
-        foreach (var (unit, sub, power) in acItems)
+        if (Layout() is var layout && layout != builtFor)
         {
-            var ac = unit.Shown;
-            sub.Text = ac == null ? unit.DisplayName : $"{unit.DisplayName} · {ac.Describe()}";
-            power.Text = ac?.On == true ? "Turn off" : "Turn on";
+            builtFor = layout;
+            Build();
+        }
+        if (musicItem != null) musicItem.Text = app.Sync.Running ? "Stop music sync" : "Start music sync";
+        icon.ToolTipText = app.Devices.Of(Kinds.Light).ToList() is [{ Light: { } st }] ? $"{AppInfo.Name} · Light: {st.Describe()}" : AppInfo.Name;
+        foreach (var (device, sub, power) in live)
+        {
+            if (power != null) power.Text = device.Shown?.On == true ? "Turn off" : "Turn on";
+            if (sub == null) continue;
+            string? state = device.Kind switch
+            {
+                Kinds.Light => device.Light is { } l ? device.Has(Keys.Brightness) ? l.Describe() : l.On ? "On" : "Off" : null,
+                Kinds.Climate => device.Climate?.Describe(),
+                _ => power == null || device.Shown == null ? null : device.Shown.On ? "On" : "Off",
+            };
+            sub.Text = state == null ? device.Name : $"{device.Name} · {state}";
         }
     }
+
+    /// <summary>The menu as text, for the self-test: "Scenes > Bright".</summary>
+    public IEnumerable<string> Describe() => Describe(menu.Items, "");
+
+    static IEnumerable<string> Describe(IEnumerable<MenuFlyoutItemBase> items, string path) => items.SelectMany(i => i switch
+    {
+        MenuFlyoutSubItem s => Describe(s.Items, path + s.Text + " > "),
+        MenuFlyoutItem m => [path + m.Text],
+        _ => [],
+    });
 
     public void Dispose() => icon.Dispose();
 }

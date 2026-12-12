@@ -38,6 +38,21 @@ public sealed class DeviceRecord
         lock (gate) settings[key] = value;
     }
 
+    /// <summary>The value of one of the driver's <see cref="DetailField"/>s.</summary>
+    public string GetDetail(string key) => key switch
+    {
+        DetailField.HardwareId => HardwareId,
+        DetailField.Address => Address,
+        _ => Get(key),
+    };
+
+    public void SetDetail(string key, string value)
+    {
+        if (key == DetailField.HardwareId) HardwareId = value;
+        else if (key == DetailField.Address) Address = value;
+        else Set(key, value);
+    }
+
     public JsonObject ToJson()
     {
         var s = new JsonObject();

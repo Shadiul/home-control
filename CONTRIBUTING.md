@@ -17,6 +17,9 @@ You don't need any devices to work on the app:
 
 - `HomeControl.exe --demo` runs with a simulated light and two simulated air conditioners. Nothing is sent over the
   network and your own settings aren't touched.
+- `HomeControl.exe --demo --devices many` adds devices of an imaginary brand that can do more and less than the real
+  ones: lights without colour or brightness, an air conditioner with other modes and speeds, a plug, an air purifier and
+  a sensor. Use it to check that a screen fits any device. `--devices none` starts with an empty home.
 - `HomeControl.exe --demo --screenshots <folder>` renders every page and quick panel tab, in light and dark themes,
   without showing a window. Please attach before/after screenshots to pull requests that change the UI.
 - `probe\` is a console program for trying protocol code against a real device (`Probe.exe gree` finds, pairs and
@@ -30,10 +33,13 @@ Every push and pull request is built and tested on GitHub (see `.github/workflow
 
 - `native/Core/`: settings, protocols and the device engine, with no UI code.
   - `Devices/` is the engine: `IDeviceDriver.cs` (what a driver is), `Feature.cs` (what a device can do),
-    `DeviceSession.cs` (one device's live state) and `DeviceHub.cs` (all of them). The drivers are there too.
+    `DeviceSession.cs` (one device's live state) and `DeviceHub.cs` (all of them). The drivers are there too, and so
+    are the scenes (`Scenes.cs`), which work out their changes from what each device can do.
   - Protocols. Tuya: `TuyaLight.cs`, `TuyaLink.cs`, `TuyaProtocol.cs`, `TuyaCloud.cs`. Gree: `Gree.cs`.
-- `native/LightSession.cs` and `native/AcHub.cs`: the engine's light and air conditioners, as today's pages use them.
-- `native/Pages/`, `native/Shell/` (tray, quick panel, startup), `native/Controls/`, `native/Art/` (drawings).
+- `native/Pages/`, `native/Shell/` (tray, quick panel, startup), `native/Controls/`, `native/Art/` (drawings). Screens
+  work from `App.Devices` and each device's features, and never from its brand. `Controls/FeatureCards.cs` makes a
+  control for any feature, and `Controls/DeviceParts.cs` has the icons, colours and tabs the screens share.
+- `native/MusicSync.cs`: which light follows the music, and putting it back afterwards.
 - `native/Music/`: audio capture, analysis and the music sync engine.
 
 ## Adding support for a device
@@ -43,11 +49,14 @@ Each brand has a **driver**, and the app never needs to know which one it's talk
 1. Write an `IDeviceDriver`: how to find the brand's devices, how to pair with one, and what to save for it.
 2. Write its `IDeviceLink`: what the device can do (a list of `Feature`s), how to read it and how to change it. Use
    the keys in `Keys` wherever one fits, so the app knows what they mean.
-3. Add the driver to `Drivers.All`.
+   Set `OnlyInModes` and `TurnsOff` on a feature that depends on the mode or excludes another.
+3. If the user has to enter something, such as a key, list it in the driver's `Details`, and Settings asks for it.
+4. Add the driver to `Drivers.All`.
 
-`GreeDriver.cs` is the shortest example to start from. Lights and air conditioners that use the standard keys show up
-on today's pages. Those pages are still made for one light and for Gree's options, and other kinds of device have no
-page yet: screens that build themselves from any device's features are the next step.
+`GreeDriver.cs` is the shortest example to start from. There's no screen to write: Home, the pages, the quick panel and
+the tray menu are made from the features. Standard keys get the drawn controls (the bulb, the temperature dial, the
+mode cards), and any other feature gets a plain switch, slider, list, colour button or reading under More options.
+Devices that are neither lights nor air conditioners (`Kinds.Other`) get a page of those. Temperatures are in °C.
 
 Whatever the device:
 

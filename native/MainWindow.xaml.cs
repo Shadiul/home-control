@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices.WindowsRuntime;
+using HomeControl.Controls;
 using HomeControl.Core;
 using HomeControl.Pages;
 using HomeControl.Shell;
@@ -46,11 +47,28 @@ public sealed partial class MainWindow : Window
         AppWindow.Closing += (_, e) => e.Cancel = App.Instance!.OnWindowClosing();
         Root.ActualThemeChanged += (_, _) => UpdateCaptionButtons();
 
-        App.Instance!.Session.MusicChanged += () =>
-            MusicBadge.Visibility = App.Instance.Session.MusicRunning ? Visibility.Visible : Visibility.Collapsed;
+        App.Instance!.Sync.Changed += () =>
+            MusicBadge.Visibility = App.Instance.Sync.Running ? Visibility.Visible : Visibility.Collapsed;
+        App.Instance.Devices.ListChanged += UpdateNav;
+        App.Instance.Devices.Changed += UpdateNav; // what a light can do is only certain after its first read
+        UpdateNav();
 
         ApplyTheme(App.Instance.Config.Theme);
         Nav.SelectedItem = HomeNav;
+    }
+
+    /// <summary>A page for each kind of device there is, and Music sync when a light can follow it.</summary>
+    void UpdateNav()
+    {
+        var hub = App.Instance!.Devices;
+        int lights = hub.Of(Kinds.Light).Count(), acs = hub.Of(Kinds.Climate).Count();
+        static void Set(NavigationViewItem item, bool shown) => item.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        Set(LightNav, lights > 0);
+        Set(AcNav, acs > 0);
+        Set(OtherNav, hub.Sessions.Count > lights + acs);
+        Set(MusicNav, App.Instance.Sync.Light != null);
+        LightNav.Content = lights > 1 ? "Lights" : "Light";
+        if (Nav.SelectedItem is NavigationViewItem { Visibility: Visibility.Collapsed }) Nav.SelectedItem = HomeNav;
     }
 
     public bool IsForeground => GetForegroundWindow() == hwnd;
@@ -100,6 +118,7 @@ public sealed partial class MainWindow : Window
                       "light" => typeof(LightPage),
                       "music" => typeof(MusicPage),
                       "ac" => typeof(AcPage),
+                      "other" => typeof(DevicePage),
                       _ => typeof(HomePage),
                   };
         if (ContentFrame.CurrentSourcePageType != page)
@@ -114,15 +133,16 @@ public sealed partial class MainWindow : Window
             "light" => LightNav,
             "music" => MusicNav,
             "ac" => AcNav,
+            "other" => OtherNav,
             _ => HomeNav,
         };
     }
 
-    /// <summary>Opens the Air conditioners page on a specific unit.</summary>
-    public void ShowAc(AcUnit unit)
+    /// <summary>Opens a device's page.</summary>
+    public void ShowDevice(DeviceSession device)
     {
-        ShowPage("ac");
-        if (ContentFrame.Content is AcPage page) page.Select(unit);
+        ShowPage(device.Kind switch { Kinds.Light => "light", Kinds.Climate => "ac", _ => "other" });
+        if (ContentFrame.Content is IDevicePage page) page.Select(device);
         ShowAndFocus();
     }
 
@@ -135,22 +155,20 @@ public sealed partial class MainWindow : Window
         AppWindow.Move(new PointInt32(-30000, -30000));
         Activate();
         await Task.Delay(2500);
-        // Units that don't answer get sample settings, so every part of the design shows up.
-        var samples = new[]
-        {
-            new Dictionary<string, int> { ["Pow"] = 1, ["Mod"] = 1, ["SetTem"] = 24, ["TemSen"] = 69, ["WdSpd"] = 3, ["SwUpDn"] = 4, ["SwingLfRig"] = 1, ["Tur"] = 1, ["Lig"] = 1 },
-            new Dictionary<string, int> { ["Pow"] = 0, ["Mod"] = 4, ["SetTem"] = 27, ["TemSen"] = 72, ["WdSpd"] = 0, ["SwUpDn"] = 0, ["SwingLfRig"] = 5, ["Quiet"] = 2, ["Health"] = 1 },
-        };
-        for (int i = 0; i < App.Instance!.Acs.Units.Count; i++)
-            if (App.Instance.Acs.Units[i].Shown == null) App.Instance.Acs.Units[i].Preview(new AcState(samples[i % samples.Length]));
+        // Devices that don't answer get sample settings, so every part of the design shows up.
+        var hub = App.Instance!.Devices;
+        foreach (var d in hub.Sessions.Where(d => d.Shown == null && d.Kind is Kinds.Light or Kinds.Climate))
+            d.Preview(new DeviceState(Demo.StartState(d.Record)));
+        DeviceSession? light = hub.Of(Kinds.Light).FirstOrDefault(), secondAc = hub.Of(Kinds.Climate).Skip(1).FirstOrDefault();
         foreach (var theme in new[] { "light", "dark" })
         {
             ApplyTheme(theme);
             // Mica isn't captured by RenderTargetBitmap: paint its typical base colour instead.
             Root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(
                 theme == "dark" ? Color.FromArgb(255, 0x20, 0x20, 0x20) : Color.FromArgb(255, 0xF3, 0xF3, 0xF3));
-            foreach (var tag in new[] { "home", "light", "music", "ac", "settings" })
+            foreach (var (tag, item) in new[] { ("home", HomeNav), ("light", LightNav), ("music", MusicNav), ("ac", AcNav), ("other", OtherNav), ("settings", Nav.SettingsItem as NavigationViewItem) })
             {
+                if (item?.Visibility == Visibility.Collapsed) continue;
                 ShowPage(tag);
                 await Task.Delay(900);
                 await SaveAsync(Root, Path.Combine(dir, $"{tag}-{theme}.png"));
@@ -167,10 +185,9 @@ public sealed partial class MainWindow : Window
                     body.Background = null;
                 }
                 // The light in colour mode too (shown only: nothing is sent to the light).
-                if (tag == "light")
+                if (tag == "light" && light is { Shown: { } real } && light.Has(Keys.Colour))
                 {
-                    var real = App.Instance!.Session.Shown;
-                    App.Instance.Session.Preview((real ?? new LightState()) with { On = true, Mode = "colour", H = 222, S = 72, V = 80 });
+                    light.Preview(real.With(LightMap.ToChanges(LightCommand.Colour(222, 72, 80))));
                     await Task.Delay(700);
                     if (ContentFrame.Content is Page { Content: ScrollViewer { Content: Panel colourBody } })
                     {
@@ -178,7 +195,7 @@ public sealed partial class MainWindow : Window
                         await SaveAsync(colourBody, Path.Combine(dir, $"light-colour-{theme}.png"));
                         colourBody.Background = null;
                     }
-                    App.Instance.Session.Preview(real);
+                    light.Preview(real);
                     await Task.Delay(300);
                 }
                 // Music sync as if running (drawn only: nothing is started).
@@ -195,9 +212,9 @@ public sealed partial class MainWindow : Window
                     musicPage.PreviewRunning = false;
                 }
                 // The second air conditioner too, when there is one (shows other louvre and switch states).
-                if (tag == "ac" && App.Instance!.Acs.Units.Count > 1 && ContentFrame.Content is AcPage acPage)
+                if (tag == "ac" && secondAc != null && ContentFrame.Content is AcPage acPage)
                 {
-                    acPage.Select(App.Instance.Acs.Units[1]);
+                    acPage.Select(secondAc);
                     await Task.Delay(700);
                     if (acPage.Content is ScrollViewer { Content: Panel acBody })
                     {
@@ -205,7 +222,19 @@ public sealed partial class MainWindow : Window
                         await SaveAsync(acBody, Path.Combine(dir, $"ac2-full-{theme}.png"));
                         acBody.Background = null;
                     }
-                    acPage.Select(App.Instance.Acs.Units[0]);
+                    acPage.Select(hub.Of(Kinds.Climate).First());
+                }
+                // With the demo's many devices: every light, the sample air conditioner and every other device.
+                if (AppInfo.DemoDevices == "many" && ContentFrame.Content is Page { Content: ScrollViewer { Content: Panel each } } and IDevicePage devicePage)
+                {
+                    foreach (var d in hub.Sessions.Where(d => tag == d.Kind switch { Kinds.Light => "light", Kinds.Climate => "ac", _ => "other" }))
+                    {
+                        devicePage.Select(d);
+                        await Task.Delay(600);
+                        each.Background = Root.Background;
+                        await SaveAsync(each, Path.Combine(dir, $"{tag}-{d.Name.ToLowerInvariant().Replace(' ', '-')}-{theme}.png"));
+                        each.Background = null;
+                    }
                 }
             }
         }
@@ -222,12 +251,13 @@ public sealed partial class MainWindow : Window
             await SaveAsync(narrowBody, Path.Combine(dir, "home-narrow-full.png"));
             narrowBody.Background = null;
         }
-        ShowPage("light");
-        await Task.Delay(1200);
-        await SaveAsync(Root, Path.Combine(dir, "light-narrow.png"));
-        ShowPage("ac");
-        await Task.Delay(1200);
-        await SaveAsync(Root, Path.Combine(dir, "ac-narrow.png"));
+        foreach (var (tag, item) in new[] { ("light", LightNav), ("ac", AcNav), ("other", OtherNav) })
+        {
+            if (item.Visibility == Visibility.Collapsed) continue;
+            ShowPage(tag);
+            await Task.Delay(1200);
+            await SaveAsync(Root, Path.Combine(dir, $"{tag}-narrow.png"));
+        }
 
         // The quick panel, every tab.
         await new QuickPanel().CaptureAsync(dir, SaveAsync);

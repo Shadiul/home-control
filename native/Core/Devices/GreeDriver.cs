@@ -57,13 +57,16 @@ public sealed class GreeAirConditioner : IDeviceLink
     [
         new ToggleFeature(Keys.Power, "Power"),
         new ChoiceFeature(Keys.Mode, "Mode", AcMap.ModeChoices),
-        new RangeFeature(Keys.TargetTemp, "Temperature", AcState.MinTemp, AcState.MaxTemp, Unit: "°C"),
+        new RangeFeature(Keys.TargetTemp, "Temperature", AcState.MinTemp, AcState.MaxTemp, Unit: "°C")
+        {
+            OnlyInModes = [ClimateModes.Auto, ClimateModes.Cool, ClimateModes.Heat],
+        },
         new SensorFeature(Keys.RoomTemp, "Room", "°C"),
         new ChoiceFeature(Keys.FanSpeed, "Fan speed", AcMap.FanChoices),
         new ChoiceFeature(Keys.SwingVertical, "Up and down", AcMap.SwingChoices("Ahead", "Upper", "Middle", "Lower", "Down")),
         new ChoiceFeature(Keys.SwingHorizontal, "Left and right", AcMap.SwingChoices("Far left", "Left", "Middle", "Right", "Far right")),
-        new ToggleFeature(Keys.Turbo, "Turbo"),
-        new ToggleFeature(Keys.Quiet, "Quiet"),
+        new ToggleFeature(Keys.Turbo, "Turbo") { OnlyInModes = [ClimateModes.Cool, ClimateModes.Heat], TurnsOff = [Keys.Quiet] },
+        new ToggleFeature(Keys.Quiet, "Quiet") { TurnsOff = [Keys.Turbo] },
         new ToggleFeature(Keys.Sleep, "Sleep"),
         new ToggleFeature(Keys.Display, "Display light"),
         new ToggleFeature(Keys.Health, "Health"),

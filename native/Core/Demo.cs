@@ -4,12 +4,16 @@ namespace HomeControl.Core;
 /// Demo mode (<c>--demo</c>): a sample light and two air conditioners, simulated in memory.
 /// Nothing is sent over the network, and the settings file is neither read nor written,
 /// so it's safe for trying the app without devices and for making screenshots.
+/// <c>--devices many</c> adds devices of an imaginary brand that can do more and less than the real ones, to
+/// check that the screens fit any device; <c>--devices none</c> starts with an empty home.
 /// </summary>
 public static class Demo
 {
     /// <summary>Sample settings. Saving them does nothing.</summary>
-    public static AppConfig Config()
+    /// <param name="devices">few | many | none</param>
+    public static AppConfig Config(string devices = "few")
     {
+        if (devices == "none") return new AppConfig { IsDemo = true, Connection = "local" };
         var light = new DeviceRecord
         {
             Id = "demo-light", Driver = TuyaDriver.DriverId, Kind = Kinds.Light,
@@ -26,6 +30,7 @@ public static class Demo
                 light,
                 GreeDriver.NewRecord("Living room", "192.168.1.60", "020000000001", "demo-ac-key-0001", gcm: true),
                 GreeDriver.NewRecord("Bedroom", "192.168.1.61", "020000000002", "demo-ac-key-0002", gcm: true),
+                .. devices == "many" ? SampleDriver.Devices() : [],
             ],
         };
     }
@@ -52,6 +57,8 @@ public sealed class DemoDriver(IDeviceDriver real) : IDeviceDriver
 {
     public string Id => real.Id;
     public string Name => real.Name;
+    public IReadOnlyList<DetailField> Details => real.Details;
+    public string? AddByHand => real.AddByHand;
 
     public async Task<IReadOnlyList<FoundDevice>> FindAsync(IReadOnlyList<DeviceRecord> known, CancellationToken ct = default)
     {
@@ -108,4 +115,71 @@ public sealed class DemoLink(IReadOnlyList<Feature> features, Dictionary<string,
 
     public void Reset() { }
     public void Dispose() { }
+}
+
+/// <summary>
+/// An imaginary brand, only in <c>--demo --devices many</c>: lights without colour or brightness, an air
+/// conditioner with other modes and speeds, and devices that are neither.
+/// </summary>
+public sealed class SampleDriver : IDeviceDriver
+{
+    public const string DriverId = "sample";
+    public string Id => DriverId;
+    public string Name => "Sample";
+
+    static readonly Choice[] Speeds = [new("auto", "Auto"), new("low", "Low"), new("medium", "Medium"), new("high", "High")];
+
+    static readonly (string Id, string Kind, string Name, Feature[] Features, Dictionary<string, object> Start)[] Samples =
+    [
+        ("strip", Kinds.Light, "TV strip",
+            [
+                new ToggleFeature(Keys.Power, "Power"), new RangeFeature(Keys.Brightness, "Brightness", 1, 100, Unit: "%"), new ColourFeature(Keys.Colour, "Colour"),
+                new ChoiceFeature("effect", "Effect", [new("none", "None"), new("rainbow", "Rainbow"), new("candle", "Candle"), new("waves", "Waves")]) { Description = "A moving pattern along the strip" },
+                new RangeFeature("effect_speed", "Effect speed", 1, 10),
+            ],
+            new() { [Keys.Power] = true, [Keys.Brightness] = 60, [Keys.Colour] = new HueSat(280, 70), ["effect"] = "none", ["effect_speed"] = 5 }),
+        ("hall", Kinds.Light, "Hallway",
+            [new ToggleFeature(Keys.Power, "Power"), new RangeFeature(Keys.Brightness, "Brightness", 1, 100, Unit: "%")],
+            new() { [Keys.Power] = false, [Keys.Brightness] = 40 }),
+        ("porch", Kinds.Light, "Porch", [new ToggleFeature(Keys.Power, "Power")], new() { [Keys.Power] = true }),
+        ("study", Kinds.Climate, "Study",
+            [
+                new ToggleFeature(Keys.Power, "Power"),
+                new ChoiceFeature(Keys.Mode, "Mode", [new("cool", "Cool"), new("heat", "Heat"), new("fan", "Fan")]),
+                new RangeFeature(Keys.TargetTemp, "Temperature", 18, 28, Unit: "°C") { OnlyInModes = ["cool", "heat"] },
+                new SensorFeature(Keys.RoomTemp, "Room", "°C"), new SensorFeature("humidity", "Humidity", "%"),
+                new ChoiceFeature(Keys.FanSpeed, "Fan speed", Speeds),
+                new ToggleFeature(Keys.Quiet, "Quiet"),
+            ],
+            new() { [Keys.Power] = true, [Keys.Mode] = "heat", [Keys.TargetTemp] = 21, [Keys.RoomTemp] = 19, ["humidity"] = 48, [Keys.FanSpeed] = "medium", [Keys.Quiet] = false }),
+        ("plug", Kinds.Other, "Coffee machine",
+            [new ToggleFeature(Keys.Power, "Power"), new SensorFeature("watts", "Using now", "W"), new ToggleFeature("child_lock", "Child lock") { Description = "Ignores the button on the plug" }],
+            new() { [Keys.Power] = true, ["watts"] = 1180, ["child_lock"] = false }),
+        ("purifier", Kinds.Other, "Air purifier",
+            [
+                new ToggleFeature(Keys.Power, "Power"), new SensorFeature("pm25", "PM2.5", "µg/m³"),
+                new ChoiceFeature(Keys.FanSpeed, "Fan speed", Speeds), new RangeFeature("timer", "Turn off after", 0, 12, Unit: "h"),
+                new ToggleFeature(Keys.Display, "Display light"),
+            ],
+            new() { [Keys.Power] = true, ["pm25"] = 12, [Keys.FanSpeed] = "auto", ["timer"] = 0, [Keys.Display] = true }),
+        ("sensor", Kinds.Other, "Balcony", [new SensorFeature("temperature", "Temperature", "°C"), new SensorFeature("humidity", "Humidity", "%")],
+            new() { ["temperature"] = 24, ["humidity"] = 71 }),
+    ];
+
+    public static IEnumerable<DeviceRecord> Devices() => Samples.Select((s, i) => new DeviceRecord
+    {
+        Id = "demo-" + s.Id, Driver = DriverId, Kind = s.Kind, HardwareId = s.Id, Name = s.Name, Address = $"192.168.1.{70 + i}",
+    });
+
+    public Task<IReadOnlyList<FoundDevice>> FindAsync(IReadOnlyList<DeviceRecord> known, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<FoundDevice>>([]);
+
+    public Task<DeviceRecord> AddAsync(FoundDevice found, CancellationToken ct = default) =>
+        throw new LedException("This is the demo: devices can't be added.");
+
+    public IDeviceLink Connect(DeviceRecord device)
+    {
+        var s = Samples.First(x => x.Id == device.HardwareId);
+        return new DemoLink(s.Features, s.Start);
+    }
 }

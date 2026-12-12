@@ -13,7 +13,7 @@
 
                 <InfoBar x:Name="Notice" IsClosable="True" Visibility="Collapsed" />
 
-                <!-- Devices: one row per device with how it's connected; open a row for its details -->
+                <!-- Devices: one row per device with how it's connected; open a row for its details. Built in code -->
                 <StackPanel Spacing="4">
                     <Grid Margin="0,0,0,4" ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
@@ -24,62 +24,31 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                             <ProgressRing x:Name="Busy" Width="18" Height="18" IsActive="False" />
                             <Button x:Name="CheckButton" Content="Check connections" Click="Check_Click"
-                                    ToolTipService.ToolTip="Tests each way of reaching the light, and fixes its address if it moved" />
-                            <Button x:Name="FindAcButton" Content="Find devices" Style="{StaticResource AccentButtonStyle}" Click="FindAc_Click"
-                                    ToolTipService.ToolTip="Looks for Gree air conditioners on your home network, pairs with new ones and updates addresses that changed" />
+                                    ToolTipService.ToolTip="Tests each way of reaching your lights, and fixes their addresses if they moved" />
+                            <Button x:Name="FindButton" Content="Find devices" Style="{StaticResource AccentButtonStyle}" Click="Find_Click"
+                                    ToolTipService.ToolTip="Looks for devices on your home network, pairs with new ones and updates addresses that changed" />
                         </StackPanel>
                     </Grid>
 
-                    <tk:SettingsExpander x:Name="DeviceExpander" Header="Light" Description="…">
-                        <tk:SettingsExpander.HeaderIcon>
-                            <FontIcon Glyph="&#xEA80;" />
-                        </tk:SettingsExpander.HeaderIcon>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse x:Name="LightDot" Width="8" Height="8" VerticalAlignment="Center" />
-                            <TextBlock x:Name="LightStatus" FontSize="13" VerticalAlignment="Center"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                        <tk:SettingsExpander.Items>
-                            <tk:SettingsCard Header="Device ID">
-                                <TextBox x:Name="DeviceId" Width="300" AutomationProperties.Name="Device ID" />
-                            </tk:SettingsCard>
-                            <tk:SettingsCard Header="IP address" Description="The light's address on your home network">
-                                <TextBox x:Name="DeviceIp" Width="300" AutomationProperties.Name="IP address" />
-                            </tk:SettingsCard>
-                            <tk:SettingsCard Header="Protocol version">
-                                <ComboBox x:Name="DeviceVersion" Width="300" AutomationProperties.Name="Protocol version">
-                                    <x:String>3.5</x:String>
-                                    <x:String>3.4</x:String>
-                                    <x:String>3.3</x:String>
-                                </ComboBox>
-                            </tk:SettingsCard>
-                            <tk:SettingsCard Header="Local key" Description="Needed for home network control and music sync">
-                                <PasswordBox x:Name="DeviceKey" Width="300" AutomationProperties.Name="Local key" />
-                            </tk:SettingsCard>
-                            <tk:SettingsCard>
-                                <Button Content="Save" Style="{StaticResource AccentButtonStyle}" MinWidth="120" Click="SaveDevice_Click" />
-                            </tk:SettingsCard>
-                        </tk:SettingsExpander.Items>
-                    </tk:SettingsExpander>
-
-                    <!-- One expander per air conditioner, built in code -->
-                    <StackPanel x:Name="AcList" Spacing="4" />
-                    <tk:SettingsCard x:Name="NoAcCard" Header="No air conditioners yet"
-                                     Description="Use Find devices to look for Gree units on your home network.">
+                    <StackPanel x:Name="DeviceList" Spacing="4" />
+                    <tk:SettingsCard x:Name="NoDevicesCard" Header="No devices yet"
+                                     Description="Find devices looks for Gree air conditioners on your home network. Add a Tuya light below.">
                         <tk:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE946;" />
                         </tk:SettingsCard.HeaderIcon>
                     </tk:SettingsCard>
+                    <!-- One expander per brand whose devices can be added by entering their details -->
+                    <StackPanel x:Name="AddList" Spacing="4" />
                 </StackPanel>
 
                 <!-- Connection -->
                 <StackPanel Spacing="4">
                     <TextBlock Text="Connection" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4" />
-                    <tk:SettingsCard x:Name="ConnCard" Header="How the app reaches the light" Description="…">
+                    <tk:SettingsCard x:Name="ConnCard" Header="How the app reaches Tuya lights" Description="…">
                         <tk:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE701;" />
                         </tk:SettingsCard.HeaderIcon>
-                        <ComboBox x:Name="ConnBox" MinWidth="200" SelectionChanged="Conn_Changed" AutomationProperties.Name="How the app reaches the light">
+                        <ComboBox x:Name="ConnBox" MinWidth="200" SelectionChanged="Conn_Changed" AutomationProperties.Name="How the app reaches Tuya lights">
                             <ComboBoxItem Content="Home network only" Tag="local" />
                             <ComboBoxItem Content="Automatic" Tag="auto" />
                             <ComboBoxItem Content="Tuya Cloud only" Tag="cloud" />

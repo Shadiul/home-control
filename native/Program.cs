@@ -14,6 +14,7 @@ public static class Program
 
         if (args.Contains("--uninstall")) return WinIntegration.Uninstall();
         HomeControl.Core.AppInfo.Demo = args.Contains("--demo");
+        if (Array.IndexOf(args, "--devices") is >= 0 and var at && at + 1 < args.Length) HomeControl.Core.AppInfo.DemoDevices = args[at + 1];
         if (!HomeControl.Core.AppInfo.Demo) HomeControl.Core.AppInfo.MoveOldSettings();
 
         // One copy per user: a second launch just brings the running window forward.
