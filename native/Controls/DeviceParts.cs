@@ -50,6 +50,20 @@ public static class DeviceLook
     /// <summary>A mode's look. Modes only one brand has get a plain one.</summary>
     public static ModeLook Mode(string mode) => Modes.GetValueOrDefault(mode) ?? new(Auto, "", 0x4C5BD4, 0x9AA5FF, 0x4C5BD4);
 
+    /// <summary>The picture of a mode in Assets\Art, or null for one only some brand has.</summary>
+    public static string? ModePicture(string mode) => Modes.ContainsKey(mode) ? "mode-" + mode : null;
+
+    /// <summary>The picture of a kind of device. Others are a plug when all they do is switch, a sensor when they only measure.</summary>
+    public static string Picture(string kind, IReadOnlyList<Feature>? features = null) => kind switch
+    {
+        Kinds.Light => "bulb",
+        Kinds.Climate => "ac",
+        _ when features == null => "plug",
+        _ when !features.Has(Keys.Power) => "sensor",
+        _ when features.All(f => f.Key == Keys.Power || f is SensorFeature) => "plug",
+        _ => "hub",
+    };
+
     /// <summary>The colour of a status dot.</summary>
     public static Color Status(string kind, Palette p) => kind switch
     {

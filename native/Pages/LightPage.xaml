@@ -79,7 +79,7 @@
                         </Grid>
                     </Border>
 
-                    <!-- Controls: lit by a soft wash of the light's own colour, with mode tiles, thick sliders and round
+                    <!-- Controls: lit by a soft wash of the light's own colour, with mode tiles, fill sliders and round
                          swatches. The blocks spread out to fill the card, so it is always as tall as the preview. -->
                     <Border x:Name="ControlsCard" Grid.Column="1" Style="{StaticResource Card}" Padding="0">
                         <Grid>
@@ -101,7 +101,7 @@
                                     </Grid.ColumnDefinitions>
                                 </Grid>
 
-                                <!-- Brightness: a thick track that fills in the light's colour -->
+                                <!-- Brightness -->
                                 <StackPanel x:Name="BrightnessPanel" Grid.Row="2" Spacing="6">
                                     <Grid>
                                         <StackPanel Orientation="Horizontal" Spacing="8">

@@ -40,7 +40,7 @@ installer and the portable zip.
     are the scenes (`Scenes.cs`), which work out their changes from what each device can do.
   - Protocols. Tuya: `TuyaLight.cs`, `TuyaLink.cs`, `TuyaProtocol.cs`, `TuyaCloud.cs`. Gree: `Gree.cs`.
     WiZ: `Wiz.cs`. `HomeNetwork.cs` and `Mdns.cs` are for any driver.
-- `native/Pages/`, `native/Shell/` (tray, quick panel, startup), `native/Controls/`, `native/Art/` (drawings). Screens
+- `native/Pages/`, `native/Shell/` (tray, quick panel, startup), `native/Controls/`, `native/Art/` (pictures from `native/Assets/Art`, and the live drawing over them; see `art/README.md`). Screens
   work from `App.Devices` and each device's features, and never from its brand. `Controls/FeatureCards.cs` makes a
   control for any feature, and `Controls/DeviceParts.cs` has the icons, colours and tabs the screens share.
 - `native/Core/Updates.cs` finds, downloads and checks new releases; `native/UpdateService.cs` is how the screens use it.

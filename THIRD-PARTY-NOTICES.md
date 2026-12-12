@@ -31,6 +31,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Artwork
+
+The app icon and the pictures in `native/Assets/Art` were generated with Google Gemini for this project, then cut out and
+resized. `art/README.md` has the prompts.
+
 ## References
 
 No code from these is included, but the protocols were checked against them:

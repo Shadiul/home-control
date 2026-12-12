@@ -84,8 +84,7 @@ public sealed partial class QuickPanel : Window
     readonly BigBulb bulb = new();
     readonly AcFrontArt acArt = new();
     readonly SpeakerCone speaker = new();
-    readonly Path[] plug;
-    readonly Viewbox bulbFrame, acFrame, speakerFrame, plugFrame;
+    readonly Viewbox bulbFrame, acFrame, speakerFrame;
     readonly DispatcherQueueTimer saveTimer;
     readonly Dictionary<string, string> lastFan = []; // per unit, the speed to go back to when Auto is turned off
     Tab? current;
@@ -105,9 +104,6 @@ public sealed partial class QuickPanel : Window
         bulbFrame = new Viewbox { Height = 105, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 11, 0, 0), Child = bulb };
         acFrame = new Viewbox { Height = 120, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0), Child = acArt };
         speakerFrame = new Viewbox { Height = 150, VerticalAlignment = VerticalAlignment.Top, Child = speaker };
-        (plugFrame, plug) = Draw.LineIcon(DeviceLook.Plug, 92, 1.2);
-        plugFrame.VerticalAlignment = VerticalAlignment.Top;
-        plugFrame.Margin = new Thickness(0, 14, 0, 0);
         AppWindow.Title = AppInfo.Name;
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "icon.ico"));
         AppWindow.IsShownInSwitchers = false;
@@ -550,7 +546,10 @@ public sealed partial class QuickPanel : Window
     /// <summary>Sliders, then switches, then choices. What it measures is in the line under its name.</summary>
     void BuildOther(DeviceSession device)
     {
-        ArtHost.Content = plugFrame;
+        var picture = Pictures.Image(DeviceLook.Picture(device.Kind, device.Features), 180, 112);
+        picture.VerticalAlignment = VerticalAlignment.Top;
+        picture.Margin = new Thickness(0, 10, 0, 0);
+        ArtHost.Content = picture;
         foreach (var f in device.Features.OfType<RangeFeature>())
         {
             var slider = new FillSlider(f.Name) { Minimum = f.Min, Maximum = f.Max, SmallChange = Math.Max(1, f.Step), LargeChange = Math.Max(1, (f.Max - f.Min) / 10) };
@@ -582,7 +581,7 @@ public sealed partial class QuickPanel : Window
         string status = device.StatusKind != "ok" || st == null ? device.StatusText : string.Join(" · ", parts);
         if (on) SetStage(Paint.Hex(0x1F6F68), Paint.Hex(0x2F9C92), null, device.Name, status, true, $"Turn {device.Name} off", hasPower, p);
         else SetStage(Paint.Hex(0x4A4F57), Paint.Hex(0x2B2E33), null, device.Name, status, false, $"Turn {device.Name} on", hasPower && st != null, p);
-        Draw.Tint(plug, on ? Paint.Hex(0xFFFFFF) : Paint.Hex(0xFFFFFF, 0x80));
+        if (ArtHost.Content is Image picture) picture.Opacity = on ? 1 : 0.6;
         AutomationProperties.SetName(ArtHost, $"{device.Name}{(on ? ", on" : ", off")}");
         SetWash(Teal, on);
     }

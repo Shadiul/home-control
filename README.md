@@ -1,3 +1,5 @@
+<img src="art/icon.png" width="96" alt="">
+
 # Home Control
 
 Control Wi-Fi lights and air conditioners from Windows, over your home network.
@@ -13,7 +15,7 @@ WiZ and WLED support is new, and was built from their published protocols withou
 one, please [tell us how it goes](../../issues/new/choose). Yours isn't here? [Adding a brand](docs/adding-a-brand.md)
 takes one or two files and no UI work.
 
-**Home Control 2.11** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
+**Home Control 2.12** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
 same UI framework Windows 11's own apps use. It talks to the devices directly: the light's encrypted local protocol
 (Tuya 3.5), the Tuya Cloud API (optional), the Gree air conditioner protocol and music analysis are all in C#.
 Nothing else needs to be installed, and no server or account is needed for the air conditioners.
@@ -227,7 +229,8 @@ running copy to quit first (`HomeControl.exe --quit`), so music sync stops and t
   - `MainWindow`, `App`, `MusicSync.cs` (which light follows the music) and `Shell/` (tray icon, startup, uninstall).
   - Libraries: Windows App SDK 1.8, CommunityToolkit SettingsControls (Windows Settings-style cards),
     H.NotifyIcon (tray icon), NAudio.Wasapi (audio capture).
-- `installer/`: the Inno Setup script, its pictures (`art/render.ps1` makes them from `art/icon.svg`) and `package.ps1`.
+- `art/`: how the icon and pictures were made with Gemini, and the script that prepares them for the app.
+- `installer/`: the Inno Setup script, its pictures (`installer/art/render.ps1` makes them from `art/icon.png`) and `package.ps1`.
 - `tests/`: tests for the engine, settings and protocols. `dotnet test tests` runs them, with no devices needed.
 - `probe/`: a small console program that tests the protocol code against the light. `Probe.exe find` lists
   what the Add device guide would find, and `Probe.exe gree` finds and pairs the air conditioners, reads them and blinks

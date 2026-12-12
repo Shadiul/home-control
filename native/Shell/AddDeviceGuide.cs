@@ -108,12 +108,10 @@ public sealed class AddDeviceGuide
         },
     };
 
-    /// <summary>A row to pick: icon, name, a line under it, and a button or a word on the right.</summary>
+    /// <summary>A row to pick: picture, name, a line under it, and a button or a word on the right.</summary>
     static Button Row(string kind, string name, string detail, string? action, Action? click, bool accent = false)
     {
-        var icon = DeviceLook.Icon(kind);
-        icon.Width = icon.Height = 20;
-        icon.VerticalAlignment = VerticalAlignment.Center;
+        var icon = Pictures.Image(DeviceLook.Picture(kind), 40, 36);
         var texts = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center,

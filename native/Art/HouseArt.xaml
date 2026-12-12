@@ -19,25 +19,21 @@
             </Ellipse>
             <Ellipse Width="22" Height="22" Fill="#FFF1C4" />
         </Grid>
-        <!-- light from the window -->
-        <Ellipse x:Name="Glow" Canvas.Left="18" Canvas.Top="52" Width="140" Height="88">
+        <Ellipse Canvas.Left="4" Canvas.Top="138" Width="180" Height="14">
             <Ellipse.Fill>
                 <RadialGradientBrush>
-                    <GradientStop x:Name="GlowInner" Offset="0" Color="#00FFC47E" />
-                    <GradientStop x:Name="GlowOuter" Offset="1" Color="#00FFC47E" />
+                    <GradientStop Offset="0" Color="#66081222" />
+                    <GradientStop Offset="1" Color="#00081222" />
                 </RadialGradientBrush>
             </Ellipse.Fill>
         </Ellipse>
-        <Path Data="M20 146h200" Stroke="#59FFFFFF" StrokeThickness="2" />
-        <!-- roof, walls, window, door -->
-        <Path Data="M30 72 L95 26 L160 72 Z" Fill="#D90E1F3D" />
-        <Rectangle Canvas.Left="40" Canvas.Top="70" Width="110" Height="76" Fill="#EB14274A" />
-        <Rectangle x:Name="Window" Canvas.Left="56" Canvas.Top="86" Width="40" Height="30" RadiusX="3" RadiusY="3" Fill="#22375E" />
-        <Path Data="M76 86v30M56 101h40" Stroke="#14274A" StrokeThickness="2" />
-        <Rectangle Canvas.Left="112" Canvas.Top="104" Width="22" Height="42" RadiusX="2" RadiusY="2" Fill="#0B1830" />
-        <!-- the AC on the wall -->
-        <Rectangle Canvas.Left="104" Canvas.Top="80" Width="38" Height="11" RadiusX="5" RadiusY="5" Fill="#E8ECF0" />
-        <Path x:Name="AcAir" Data="M110 95v8M118 95v10M126 95v10M134 95v8" Stroke="#9BD3FF" StrokeThickness="2"
+        <Image Canvas.Left="8" Canvas.Top="1" Width="170" Height="146.6" Source="ms-appx:///Assets/Art/house.png" />
+        <!-- dusk on the walls, then the lit window and its light -->
+        <BitmapIcon x:Name="Dusk" Canvas.Left="8" Canvas.Top="1" Width="170" Height="146.6" UriSource="ms-appx:///Assets/Art/house.png" Foreground="#0B1A38" Opacity="0.38" />
+        <BitmapIcon x:Name="Panes" Canvas.Left="8" Canvas.Top="1" Width="170" Height="146.6" UriSource="ms-appx:///Assets/Art/house-window.png" />
+        <Ellipse x:Name="Glow" Canvas.Left="2" Canvas.Top="48" Width="120" Height="102" />
+        <!-- air from the unit on the wall -->
+        <Path x:Name="AcAir" Data="M123 77v7M130 77v9M137 77v9M144 77v7" Stroke="#9BD3FF" StrokeThickness="2"
               StrokeDashArray="1,1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed" />
     </Canvas>
 </UserControl>

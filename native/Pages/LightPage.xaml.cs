@@ -13,7 +13,7 @@ namespace HomeControl.Pages;
 
 /// <summary>
 /// Lights: a tab per light when there are several. A realistic bulb that glows in the light's colour (click it to turn the light on or off) beside a
-/// controls card lit by the light's colour: White / Colour tiles, thick brightness and warmth sliders, white
+/// controls card lit by the light's colour: White / Colour tiles, brightness and warmth sliders like the ones on Home, white
 /// presets or colour swatches. Then illustrated scene cards, and any other features the light has. What a light
 /// can't do isn't shown.
 /// </summary>
@@ -29,28 +29,6 @@ public sealed partial class LightPage : Page, IDevicePage
 
     // White presets: name and warmth (0 warm to 100 cool).
     static readonly (string Name, int Temp)[] Whites = [("Candle", 0), ("Warm", 25), ("Neutral", 50), ("Daylight", 75), ("Cool", 100)];
-
-    // Scene illustrations on an 80 × 60 grid: the pool of light in the scene's colour, faint room details,
-    // the main objects, cords and lamp arms, and small lit details. Plus the scene's colour and the room's.
-    static readonly Dictionary<string, (uint Colour, uint Room, string Light, string Soft, string Fill, string Line, string Accent)> SceneArt = new()
-    {
-        ["Bright"] = (0xF4F7FF, 0xC9D3E6, "M31 17 L10 55 H70 L49 17 Z", "M4 55h72v2H4z M28 46h24v2H28z M31 48h2v7h-2z M47 48h2v7h-2z",
-            "M29 17 Q40 5 51 17 Z M22 41h8v5h-8z M50 41h8v5h-8z", "M40 0V9", "M37 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0z"),
-        ["Reading"] = (0xFFE6BF, 0xB89A74, "M57 25 L18 50 H54 Z", "M4 55h72v2H4z",
-            "M10 47 Q20 42 31 47 V54 Q20 49 10 54Z M31 47 Q42 42 52 47 V54 Q42 49 31 54Z M60 53h12v2H60z M56 15l11 5-3 6-11-5z",
-            "M66 53 L59 36 L63 24", "M54.5 22.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0z"),
-        ["Relax"] = (0xFFC27A, 0x7A5634, "M57 21 L44 56 H80 L71 21 Z", "M2 56h76v2H2z M16 46h22v4H16z",
-            "M14 38a6 6 0 0 1 6-6h14a6 6 0 0 1 6 6v8H14z M9 40h6v13H9z M39 40h6v13h-6z M14 46h26v7H14z M57 12h14l3 9H54z M60 55h8v2h-8z",
-            "M64 21V55 M12 53v3 M42 53v3", "M62 21h4v2h-4z"),
-        ["Night"] = (0xF2802E, 0x2E1C12, "M64 38 L56 52 H74 Z", "M6 44h56v8H6z M6 34h8v18H6z M18 38h14v6H18z",
-            "M54 4a10 10 0 1 0 10 14a8 8 0 1 1-10-14z M22 7l1.4 3 3 1.4-3 1.4-1.4 3-1.4-3-3-1.4 3-1.4z M36 17l1 2 2 1-2 1-1 2-1-2-2-1 2-1z M8 52h3v4H8z M57 52h3v4h-3z",
-            "M4 56h72", "M61 33a3 3 0 1 0 6 0a3 3 0 1 0-6 0z"),
-        ["Movie"] = (0x3E6FE0, 0x141B33, "M17 8h46v27H17z", "M14 5h52v33H14z",
-            "M37 15v13l11-6.5z M36 38h8v3h-8z M29 41h22v2H29z M8 50a6 6 0 0 1 6-6h52a6 6 0 0 1 6 6v8H8z", "", ""),
-        ["Party"] = (0xA85BD8, 0x3A1F52, "M40 18 L4 57 H17 Z M40 18 L33 57 H47 Z M40 18 L63 57 H76 Z", "M30 18a10 10 0 1 0 20 0a10 10 0 1 0-20 0z",
-            "M12 10h3v3h-3z M66 8h3v3h-3z M61 30h2v4h-2z M17 31h3v2h-3z M8 22h2v3H8z M71 21h3v2h-3z",
-            "M40 0V8 M30.5 15h19 M30.5 21h19 M35 8.8v18.4 M45 8.8v18.4", "M26 40h3v3h-3z M52 44h3v3h-3z M40 48h3v3h-3z"),
-    };
 
     /// <summary>The features this page draws itself; the rest go under More options.</summary>
     static readonly string[] Drawn = [Keys.Power, Keys.LightMode, Keys.Brightness, Keys.WhiteTemp, Keys.Colour];
@@ -76,8 +54,8 @@ public sealed partial class LightPage : Page, IDevicePage
     }
 
     readonly BigBulb bulb = new();
-    readonly ThickSlider brightness = new("Brightness") { Minimum = 1, Maximum = 100, LargeChange = 10 };
-    readonly ThickSlider warmth = new("Warmth, from warm to cool white") { Minimum = 0, Maximum = 100, LargeChange = 10 };
+    readonly FillSlider brightness = new("Brightness", showText: false, height: 44) { Minimum = 1, Maximum = 100, LargeChange = 10 };
+    readonly FillSlider warmth = new("Warmth, from warm to cool white", showText: false, height: 44) { Minimum = 0, Maximum = 100, LargeChange = 10 };
     readonly Path[] brightnessIcon, warmthIcon;
     readonly ModeTile whiteTile, colourTile;
     readonly List<WhiteTile> whiteTiles = [];
@@ -253,23 +231,6 @@ public sealed partial class LightPage : Page, IDevicePage
 
     UIElement SceneButton(LightScene scene)
     {
-        var (colourHex, roomHex, light, soft, fill, line, accent) = SceneArt.TryGetValue(scene.Name, out var a)
-            ? a : (0xFFFFFFu, 0x333333u, "", "", "", "", "");
-        var c = Paint.Hex(colourHex);
-        var art = new Canvas { Width = 80, Height = 60 };
-        void Add(string data, Brush? f, Brush? stroke = null)
-        {
-            if (string.IsNullOrWhiteSpace(data)) return;
-            var p = Draw.Shape(data, f, stroke, 2, round: true);
-            p.StrokeLineJoin = PenLineJoin.Round;
-            art.Children.Add(p);
-        }
-        Add(light, new SolidColorBrush(Paint.WithAlpha(c, 0.55)));
-        Add(soft, Palette.B(Paint.Hex(0xFFFFFF, 0x52)));
-        Add(fill, Palette.B(Paint.Hex(0xFFFFFF, 0xEB)));
-        Add(line, null, Palette.B(Paint.Hex(0xFFFFFF, 0xD9)));
-        Add(accent, new SolidColorBrush(c));
-
         var c2 = scene.Command;
         string detail = c2.Kind == CommandKind.White
             ? $"{WhiteName(c2.Temp)} · {c2.Brightness}%"
@@ -280,23 +241,12 @@ public sealed partial class LightPage : Page, IDevicePage
             Height = 144, CornerRadius = new CornerRadius(10),
             Children =
             {
-                new Border { Background = Draw.Vertical((0, Paint.Hex(roomHex)), (1, Paint.Hex(0x121214))) },
-                new Border { Background = new RadialGradientBrush
-                {
-                    Center = new(0.5, 0.32), GradientOrigin = new(0.5, 0.32), RadiusX = 0.9, RadiusY = 0.75,
-                    GradientStops =
-                    {
-                        new GradientStop { Offset = 0, Color = Paint.WithAlpha(c, 0.8) },
-                        new GradientStop { Offset = 0.35, Color = Paint.WithAlpha(c, 0.33) },
-                        new GradientStop { Offset = 0.7, Color = Paint.WithAlpha(c, 0) },
-                    },
-                } },
+                new Border { Background = Pictures.Scene("light-" + scene.Name.ToLowerInvariant(), y: AlignmentY.Top) },
                 hover,
-                new Viewbox { Width = 104, Height = 78, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 0, 0), Child = art },
                 new StackPanel
                 {
-                    VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(12, 22, 12, 10),
-                    Background = Draw.Vertical((0, Paint.Hex(0, 0)), (1, Paint.Hex(0, 0x99))),
+                    VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(12, 34, 12, 10),
+                    Background = Draw.Vertical((0, Paint.Hex(0x05070B, 0)), (0.5, Paint.Hex(0x05070B, 0xA6)), (1, Paint.Hex(0x05070B, 0xD9))),
                     Children =
                     {
                         new TextBlock { Text = scene.Name, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Palette.B(Paint.Hex(0xFFFFFF)) },
@@ -402,21 +352,18 @@ public sealed partial class LightPage : Page, IDevicePage
             var well = Palette.B(p.Dark ? Paint.Hex(0x383838) : Paint.Hex(0xEFEFEF));
             BrightnessPill.Background = WarmthPill.Background = ColourPill.Background = well;
 
-            // Brightness: fills from a dim to a full version of the light's colour, with a glow.
-            var track = p.Dark ? Paint.Hex(0x454545) : Paint.Hex(0xDCDCDC);
-            brightness.SetColours(Palette.B(track), Draw.Gradient(new(0, 0), new(1, 0), (0, Paint.Mix(lightColour, track, 0.55)), (1, lightColour)),
-                                  on ? lightColour : null, Paint.Mix(lightColour, Paint.Hex(0), 0.25));
+            // Brightness fills in amber for white light, as on Home, and in the light's own colour for a colour.
+            var fill = colour ? lightColour : Paint.Hex(0xF2B45A);
+            brightness.SetColours(p, null, on ? FillSlider.FillOf(fill, p.Dark ? 0.35 : 0.55, p.Dark ? 0.85 : 1) : Palette.B(p.Dark ? Paint.Hex(0xFFFFFF, 0x38) : Paint.Hex(0, 0x24)), p.Text);
             BrightnessText.Text = known ? $"{Math.Max(1, level)}%" : "--";
-            brightness.ValueText = BrightnessText.Text;
+            brightness.Text = BrightnessText.Text;
             Draw.Tint(brightnessIcon, p.Text2);
             Draw.Tint(warmthIcon, p.Text2);
 
-            // Warmth: the track runs warm to cool; the handle takes the colour it's on.
-            int temp = st?.Temp ?? 0;
-            warmth.SetColours(Draw.Gradient(new(0, 0), new(1, 0), (0, Paint.Hex(0xF09A34)), (0.35, Paint.Hex(0xFFD9A3)), (0.6, Paint.Hex(0xFFF6EA)), (1, Paint.Hex(0xC9DDFB))),
-                              null, null, Paint.Mix(Paint.Hex(0xE8892A), Paint.Hex(0x6F9FE8), temp / 100.0));
-            WarmthText.Text = WarmthName(temp);
-            warmth.ValueText = WarmthText.Text;
+            // Warmth: the track runs warm to cool.
+            warmth.SetColours(p, FillSlider.WarmthTrack, null, p.Text);
+            WarmthText.Text = WarmthName(st?.Temp ?? 0);
+            warmth.Text = WarmthText.Text;
             foreach (var w in whiteTiles)
             {
                 bool picked = known && !colour && st!.Temp == w.Temp;
