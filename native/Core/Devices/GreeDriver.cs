@@ -6,6 +6,10 @@ public sealed class GreeDriver : IDeviceDriver
     public const string DriverId = "gree";
     public string Id => DriverId;
     public string Name => "Gree";
+    public string Kind => Kinds.Climate;
+    public string About => "Air conditioners that use the Gree+ or EWPE Smart app";
+    public string SearchTips =>
+        "Check that the air conditioner has power and that the Gree+ or EWPE Smart app can control it. It has to be on the same network as this PC.";
 
     public async Task<IReadOnlyList<FoundDevice>> FindAsync(IReadOnlyList<DeviceRecord> known, CancellationToken ct = default) =>
         (await Gree.ScanAsync(known.Select(k => k.Address))).Select(f =>
@@ -29,7 +33,7 @@ public sealed class GreeDriver : IDeviceDriver
 }
 
 /// <summary>The link to one Gree unit. Each message stands alone (UDP), so there's no connection to keep.</summary>
-public sealed class GreeAirConditioner : IDeviceLink
+public sealed class GreeAirConditioner : IDeviceLink, IConnectionCheck
 {
     readonly DeviceRecord record;
     readonly AcConfig ac = new();
@@ -93,6 +97,30 @@ public sealed class GreeAirConditioner : IDeviceLink
     {
         await Client().SetAsync(AcMap.ToGree(changes));
         return new Applied(changes);
+    }
+
+    public async Task<List<CheckStep>> CheckAsync(CancellationToken ct = default)
+    {
+        var steps = new List<CheckStep>();
+        var found = (await Gree.ScanAsync([record.Address])).FirstOrDefault(f => f.Mac == record.HardwareId);
+        if (found == null) steps.Add(new("Find it on your network", false, "It didn't answer. Check that it has power and Wi-Fi."));
+        else if (found.Ip != record.Address)
+        {
+            steps.Add(new("Find it on your network", true, $"Its address changed from {record.Address} to {found.Ip}; updated."));
+            record.Address = found.Ip;
+            SettingsChanged?.Invoke();
+        }
+        else steps.Add(new("Find it on your network", true, $"It answers at {found.Ip}."));
+        try
+        {
+            await ReadAsync(ct);
+            steps.Add(new("Read its settings", true, "Working."));
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            steps.Add(new("Read its settings", false, LedException.Friendly(e)));
+        }
+        return steps;
     }
 
     public void Reset() { }

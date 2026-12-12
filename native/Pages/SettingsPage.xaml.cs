@@ -112,7 +112,7 @@ public sealed partial class SettingsPage : Page
                 // One Save for the name and the details.
                 nameBox.Width = 300;
                 row.Items.Add(new SettingsCard { Header = "Name", Content = nameBox });
-                AddDetails(row, device.Driver, device.Record, "Save", () =>
+                AddDetails(row, device, () =>
                 {
                     if (!Save()) return;
                     device.Reconnect();
@@ -132,24 +132,34 @@ public sealed partial class SettingsPage : Page
                 row.Items.Add(new SettingsCard { Header = "Name", Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { nameBox, rename } } });
             }
 
+            if (device.Driver.PairingChangesId)
+            {
+                var again = new Button { Content = "Reconnect" };
+                again.Click += (_, _) => A.Window.AddDevice(device);
+                row.Items.Add(new SettingsCard
+                {
+                    Header = "Paired it again, or no key yet?", Content = again,
+                    Description = $"Pairing it again in the {device.Driver.Name} app gives it a new ID and key. This finds them.",
+                });
+            }
+
             var remove = new Button { Content = "Remove" };
             remove.Click += async (_, _) =>
             {
                 bool byHand = device.Driver.Details.Count > 0;
-                if (byHand && !await ConfirmAsync($"Remove {device.Name}?", "Its details are deleted from this PC, including its key. You'd have to enter them again to add it back.", "Remove")) return;
+                if (byHand && !await ConfirmAsync($"Remove {device.Name}?", "Its details are deleted from this PC, including its key. You'd need its key again to add it back.", "Remove")) return;
                 A.Devices.Remove(device);
-                Notify(InfoBarSeverity.Informational, "Removed", $"{device.Name} was removed." + (byHand ? "" : " Use Find devices to add it again."));
+                Notify(InfoBarSeverity.Informational, "Removed", $"{device.Name} was removed." + (byHand ? "" : " Use Add device to bring it back."));
             };
             row.Items.Add(new SettingsCard
             {
                 Header = "Remove", Content = remove,
-                Description = device.Driver.Details.Count > 0 ? "Deletes its details from this PC." : "Unpairs it. Find devices adds it back.",
+                Description = device.Driver.Details.Count > 0 ? "Deletes its details from this PC." : "Unpairs it. Add device brings it back.",
             });
             DeviceList.Children.Add(row);
             rows.Add((device, row, dot, status));
         }
         NoDevicesCard.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        LoadAddList();
         UpdateStatus();
     }
 
@@ -160,7 +170,7 @@ public sealed partial class SettingsPage : Page
         var parts = new List<string> { device.Driver.Name, r.Address.Length > 0 ? r.Address : "no address yet" };
         foreach (var secret in device.Driver.Details.Where(f => f.Secret))
         {
-            string name = char.ToLower(secret.Name[0]) + secret.Name[1..];
+            string name = DetailBox.Lower(secret.Name);
             parts.Add(r.GetDetail(secret.Key).Length > 0 ? name + " saved" : "no " + name);
         }
         if (device.Driver.Details.Count == 0 && r.HardwareId.Length > 0)
@@ -168,92 +178,30 @@ public sealed partial class SettingsPage : Page
         return string.Join(" · ", parts);
     }
 
-    /// <summary>The fields a brand asks for, and a button that checks them, puts them in the record and calls <paramref name="done"/>.</summary>
-    void AddDetails(SettingsExpander row, IDeviceDriver driver, DeviceRecord record, string button, Action done)
+    /// <summary>The fields a brand asks for, and a Save button that checks them, stores them and calls <paramref name="done"/>.</summary>
+    void AddDetails(SettingsExpander row, DeviceSession device, Action done)
     {
-        var read = new List<(DetailField Field, Func<string> Value)>();
-        foreach (var f in driver.Details)
+        var boxes = device.Driver.Details.Select(f => new DetailBox(f, device.Record.GetDetail(f.Key))).ToList();
+        foreach (var b in boxes)
         {
-            string saved = record.GetDetail(f.Key);
-            FrameworkElement box;
-            if (f.Options.Count > 0)
-            {
-                var combo = new ComboBox { Width = 300 };
-                foreach (var o in f.Options.Append(saved).Where(o => o.Length > 0).Distinct()) combo.Items.Add(o);
-                combo.SelectedItem = saved.Length > 0 ? saved : f.Options[0];
-                box = combo;
-                read.Add((f, () => combo.SelectedItem as string ?? f.Options[0]));
-            }
-            else if (f.Secret)
-            {
-                var password = new PasswordBox { Width = 300, PlaceholderText = saved.Length > 0 ? "Saved. Leave blank to keep it." : "Not set" };
-                box = password;
-                read.Add((f, () => password.Password.Trim()));
-            }
-            else
-            {
-                var text = new TextBox { Width = 300, Text = saved };
-                box = text;
-                read.Add((f, () => text.Text.Trim()));
-            }
-            AutomationProperties.SetName(box, f.Name);
-            var card = new SettingsCard { Header = f.Name, Content = box };
-            if (f.Description.Length > 0) card.Description = f.Description;
+            b.Input.Width = 300;
+            var card = new SettingsCard { Header = b.Field.Name, Content = b.Input };
+            if (b.Field.Description.Length > 0) card.Description = b.Field.Description;
             row.Items.Add(card);
         }
-        var save = new Button { Content = button, Style = (Style)Application.Current.Resources["AccentButtonStyle"], MinWidth = 120 };
+        var save = new Button { Content = "Save", Style = (Style)Application.Current.Resources["AccentButtonStyle"], MinWidth = 120 };
         save.Click += (_, _) =>
         {
-            foreach (var (f, value) in read)
-                if (f.Check(value()) is { } problem)
+            foreach (var b in boxes)
+                if (b.Field.Check(b.Value) is { } problem) // a key can be saved later
                 {
-                    Notify(InfoBarSeverity.Warning, "Check the " + (f.Name.StartsWith("IP") ? f.Name : char.ToLower(f.Name[0]) + f.Name[1..]), problem);
+                    Notify(InfoBarSeverity.Warning, "Check the " + DetailBox.Lower(b.Field.Name), problem);
                     return;
                 }
-            foreach (var (f, value) in read)
-                if (!f.Secret || value().Length > 0) record.SetDetail(f.Key, value());
+            foreach (var b in boxes) b.Store(device.Record.SetDetail);
             done();
         };
         row.Items.Add(new SettingsCard { Content = save });
-    }
-
-    /// <summary>Adding a device by entering its details, for the brands that allow it.</summary>
-    void LoadAddList()
-    {
-        AddList.Children.Clear();
-        foreach (var driver in A.Devices.Drivers)
-        {
-            if (driver.AddByHand is not { } kind) continue;
-            string what = $"a {driver.Name} {(kind == Kinds.Light ? "light" : "device")}";
-            var row = new SettingsExpander
-            {
-                Header = "Add " + what, Description = "Enter its details yourself", HeaderIcon = new FontIcon { Glyph = "" },
-            };
-            var nameBox = new TextBox { Width = 300, PlaceholderText = "For example, Bedroom light" };
-            AutomationProperties.SetName(nameBox, "Name");
-            row.Items.Add(new SettingsCard { Header = "Name", Content = nameBox });
-            var record = new DeviceRecord { Driver = driver.Id, Kind = kind };
-            AddDetails(row, driver, record, "Add", () =>
-            {
-                if (A.Devices.Sessions.Any(d => d.Record.Driver == driver.Id && d.Record.HardwareId == record.HardwareId))
-                {
-                    Notify(InfoBarSeverity.Warning, "Already added", "There's already a device with that ID. Change it in its own row.");
-                    return;
-                }
-                record.Name = nameBox.Text.Trim();
-                try
-                {
-                    A.Devices.Add(record);
-                }
-                catch (Exception ex)
-                {
-                    Notify(InfoBarSeverity.Error, "Couldn't save settings", ex.Message);
-                    return;
-                }
-                Notify(InfoBarSeverity.Success, "Added", $"Connecting to {record.DisplayName}.");
-            });
-            AddList.Children.Add(row);
-        }
     }
 
     /// <summary>The status dot and text on each device row.</summary>
@@ -275,30 +223,11 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    async void Find_Click(object sender, RoutedEventArgs e)
-    {
-        FindButton.IsEnabled = false;
-        Busy.IsActive = true;
-        try
-        {
-            string result = AppInfo.Demo
-                ? "This is the demo, so it doesn't search the network. The sample devices are all there is."
-                : (await A.Devices.FindAsync()).Describe(A.Devices);
-            Notify(A.Devices.Sessions.Count > 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning, "Search finished", result);
-        }
-        catch (Exception ex)
-        {
-            Notify(InfoBarSeverity.Error, "Search failed", ex.Message);
-        }
-        finally
-        {
-            FindButton.IsEnabled = true;
-            Busy.IsActive = false;
-        }
-    }
+    void Add_Click(object sender, RoutedEventArgs e) => A.Window.AddDevice();
 
     async Task<bool> ConfirmAsync(string title, string text, string yes) => await new ContentDialog
     {
+        Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
         Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
         PrimaryButtonText = yes, CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close,
         XamlRoot = XamlRoot, RequestedTheme = ActualTheme,
@@ -346,18 +275,21 @@ public sealed partial class SettingsPage : Page
         Busy.IsActive = true;
         try
         {
-            var checkable = A.Devices.Sessions.Where(d => d.Link is IConnectionCheck && d.Kind == Kinds.Light).ToList();
+            var checkable = A.Devices.Sessions.Where(d => d.Link is IConnectionCheck).ToList();
             if (checkable.Count == 0)
             {
-                Notify(InfoBarSeverity.Informational, "Nothing to check", "Only lights have a connection check, and there are none yet.");
+                Notify(InfoBarSeverity.Informational, "Nothing to check", "There are no devices yet. Use Add device.");
                 return;
             }
-            // One after the other: each listens for its device's announcements.
-            var results = new List<(string Device, List<CheckStep> Steps)>();
-            foreach (var d in checkable) results.Add((d.Name, await Task.Run(() => ((IConnectionCheck)d.Link).CheckAsync())));
+            // Brands side by side, but one device of a brand after the other: they listen for the same announcements.
+            var results = new Dictionary<DeviceSession, List<CheckStep>>();
+            await Task.WhenAll(checkable.GroupBy(d => d.Driver).Select(async brand =>
+            {
+                foreach (var d in brand) results[d] = await Task.Run(() => ((IConnectionCheck)d.Link).CheckAsync());
+            }));
             LoadDevices(); // an address may have been updated
             foreach (var d in checkable) _ = d.RefreshAsync();
-            await ShowCheckAsync(results);
+            await ShowCheckAsync(checkable.Select(d => (d.Name, results[d])).ToList());
         }
         catch (Exception ex)
         {
@@ -380,6 +312,7 @@ public sealed partial class SettingsPage : Page
         }
         var dialog = new ContentDialog
         {
+            Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
             Title = "Connection check",
             Content = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             CloseButtonText = "Close",
@@ -443,7 +376,7 @@ public sealed partial class SettingsPage : Page
         {
             if (AppInfo.Demo) throw new LedException("This is the demo: there's no Tuya Cloud account to ask.");
             var lights = TuyaDevices.Where(d => d.Link is TuyaLight).ToList();
-            if (lights.Count == 0) throw new LedException("Add the light first, under Devices. Its device ID and IP address are enough.");
+            if (lights.Count == 0) throw new LedException("Add the light first, with Add device.");
             var got = new List<string>();
             var failed = new List<string>();
             foreach (var d in lights)

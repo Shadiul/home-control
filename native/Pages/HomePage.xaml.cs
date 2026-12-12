@@ -88,8 +88,10 @@ public sealed partial class HomePage : Page
         {
             EmptyTitle.Text = "Couldn't read your settings";
             EmptyText.Text = $"{e}. Quit Home Control and open it again. Nothing in the file was changed.";
-            FindButton.Visibility = Visibility.Collapsed;
+            FirstButton.Visibility = Visibility.Collapsed;
         }
+        // The empty home has its own button, and nothing can be saved while the settings can't be read.
+        AddButton.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         Refresh();
     }
 
@@ -108,26 +110,7 @@ public sealed partial class HomePage : Page
 
     void OnMusicFrame(MusicFrame f) => musicCard?.OnFrame(f);
 
-    async void Find_Click(object sender, RoutedEventArgs e)
-    {
-        FindButton.IsEnabled = false;
-        FindButton.Content = "Searching…";
-        try
-        {
-            EmptyText.Text = AppInfo.Demo ? "This is the demo, so it doesn't search the network." : (await Hub.FindAsync()).Describe(Hub);
-        }
-        catch (Exception ex)
-        {
-            EmptyText.Text = "Search failed: " + ex.Message;
-        }
-        finally
-        {
-            FindButton.IsEnabled = true;
-            FindButton.Content = "Find devices";
-        }
-    }
-
-    void Settings_Click(object sender, RoutedEventArgs e) => App.Instance!.Window.ShowPage("settings");
+    void Add_Click(object sender, RoutedEventArgs e) => App.Instance!.Window.AddDevice();
 
     // ------------------------------------------------------------ banner
 

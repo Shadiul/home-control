@@ -540,5 +540,5 @@ public sealed partial class LightPage : Page, IDevicePage
         Device?.Reconnect();
     }
 
-    void OpenSettings_Click(object sender, RoutedEventArgs e) => App.Instance!.Window.ShowPage("settings");
+    void FinishSetup_Click(object sender, RoutedEventArgs e) => App.Instance!.Window.AddDevice(Device);
 }

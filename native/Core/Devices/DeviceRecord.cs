@@ -38,6 +38,19 @@ public sealed class DeviceRecord
         lock (gate) settings[key] = value;
     }
 
+    /// <summary>Takes over another record's ID, address and settings: it's the same device, paired again.</summary>
+    public void TakeOver(DeviceRecord other)
+    {
+        Dictionary<string, string> theirs;
+        lock (other.gate) theirs = new(other.settings);
+        (HardwareId, Address) = (other.HardwareId, other.Address);
+        lock (gate)
+        {
+            settings.Clear();
+            foreach (var (k, v) in theirs) settings[k] = v;
+        }
+    }
+
     /// <summary>The value of one of the driver's <see cref="DetailField"/>s.</summary>
     public string GetDetail(string key) => key switch
     {

@@ -41,7 +41,7 @@
                 </InfoBar>
                 <InfoBar x:Name="SetupBar" Severity="Informational" Title="Finish setting up this light" IsClosable="False" Visibility="Collapsed">
                     <InfoBar.ActionButton>
-                        <Button Content="Open Settings" Click="OpenSettings_Click" />
+                        <Button Content="Finish setup" Click="FinishSetup_Click" />
                     </InfoBar.ActionButton>
                 </InfoBar>
 

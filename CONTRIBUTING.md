@@ -22,8 +22,8 @@ You don't need any devices to work on the app:
   a sensor. Use it to check that a screen fits any device. `--devices none` starts with an empty home.
 - `HomeControl.exe --demo --screenshots <folder>` renders every page and quick panel tab, in light and dark themes,
   without showing a window. Please attach before/after screenshots to pull requests that change the UI.
-- `probe\` is a console program for trying protocol code against a real device (`Probe.exe gree` finds, pairs and
-  reads Gree air conditioners).
+- `probe\` is a console program for trying protocol code against a real device (`Probe.exe find` lists what every driver
+  finds on your network; `Probe.exe gree` finds, pairs and reads Gree air conditioners).
 
 `dotnet test tests` runs the tests. They need no devices or network.
 
@@ -50,11 +50,14 @@ Each brand has a **driver**, and the app never needs to know which one it's talk
 2. Write its `IDeviceLink`: what the device can do (a list of `Feature`s), how to read it and how to change it. Use
    the keys in `Keys` wherever one fits, so the app knows what they mean.
    Set `OnlyInModes` and `TurnsOff` on a feature that depends on the mode or excludes another.
-3. If the user has to enter something, such as a key, list it in the driver's `Details`, and Settings asks for it.
-4. Add the driver to `Drivers.All`.
+3. Fill in `About` and `SearchTips`, which the **Add device** guide shows.
+4. If the user has to enter something, such as a key, set `Needs` on what you find and list the fields in `Details`: the
+   guide and Settings ask for them. A `Lookup` can fetch them from the user's account with the brand, and
+   `PairingChangesId` lets a device that was paired again be recognised.
+5. Add the driver to `Drivers.All`.
 
-`GreeDriver.cs` is the shortest example to start from. There's no screen to write: Home, the pages, the quick panel and
-the tray menu are made from the features. Standard keys get the drawn controls (the bulb, the temperature dial, the
+`GreeDriver.cs` is the shortest example to start from. There's no screen to write: the guide, Home, the pages, the quick
+panel and the tray menu are made from the driver and its features. Standard keys get the drawn controls (the bulb, the temperature dial, the
 mode cards), and any other feature gets a plain switch, slider, list, colour button or reading under More options.
 Devices that are neither lights nor air conditioners (`Kinds.Other`) get a page of those. Temperatures are in °C.
 

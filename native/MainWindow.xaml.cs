@@ -138,6 +138,28 @@ public sealed partial class MainWindow : Window
         };
     }
 
+    bool addingDevice;
+
+    /// <summary>Opens the Add device guide, or the part of it that reconnects a device that was paired again.</summary>
+    public async void AddDevice(DeviceSession? reconnect = null)
+    {
+        if (addingDevice) return; // only one dialog can be open
+        addingDevice = true;
+        try
+        {
+            ShowAndFocus();
+            await new AddDeviceGuide(App.Instance!.Devices, Root.XamlRoot, Root.ActualTheme, reconnect).ShowAsync();
+        }
+        catch (Exception e)
+        {
+            App.Log("Add device failed: " + e);
+        }
+        finally
+        {
+            addingDevice = false;
+        }
+    }
+
     /// <summary>Opens a device's page.</summary>
     public void ShowDevice(DeviceSession device)
     {

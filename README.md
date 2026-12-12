@@ -2,7 +2,7 @@
 
 Control a Tuya (Smart Life) Wi-Fi light and Gree air conditioners from Windows, over your home network.
 
-**Home Control 2.7** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
+**Home Control 2.8** is a native Windows 11 app built with **WinUI 3 and the Windows App SDK** (C#, .NET 10), the
 same UI framework Windows 11's own apps use. It talks to the devices directly: the light's encrypted local protocol
 (Tuya 3.5), the Tuya Cloud API (optional), the Gree air conditioner protocol and music analysis are all in C#.
 Nothing else needs to be installed, and no server or account is needed for the air conditioners.
@@ -23,7 +23,7 @@ The screenshots show the app's demo devices.
 2. Run **Install Home Control.cmd** in the extracted folder. It installs for your account only (no admin needed),
    adds a Start menu shortcut and an entry in Settings > Apps for uninstalling. Your settings are kept across updates.
    You can also just run `HomeControl.exe` from the folder without installing.
-3. Open **Home Control** from the Start menu and follow [First-time setup](#first-time-setup).
+3. Open **Home Control** from the Start menu and click **Add device**: see [First-time setup](#first-time-setup).
 
 The download isn't code-signed yet, so Windows SmartScreen may warn the first time: choose **More info** → **Run
 anyway**. Needs Windows 10 (2004) or later, x64.
@@ -52,6 +52,7 @@ only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**
     runs and a ring dial for the target temperature. Any other device shows what it measures, and a slider for the
     main thing you can set. The music sync card has a speaker and a play/stop button
     on a soft violet glow that breathes while sync runs. **Open ›** goes to the device's page.
+  - **Add device** finds new devices on your network and walks you through adding one.
 - **Colour swatches** look the same everywhere: a soft rounded tile holding a round swatch; the picked one gets a
   ring and a glow in its own colour.
 - **Fill sliders** (Home, Music sync and the quick panel): the whole rounded pill is the slider. Drag or click
@@ -105,10 +106,10 @@ only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**
   reading for each thing it can do.
 - **Settings:**
   - **Devices:** a row per device with its address and whether it's connected. Open a row to rename or remove the
-    device, and for a Tuya light's ID, IP, protocol version and local key.
-    **Check connections** tests each way of reaching your lights and fixes their IP addresses if they moved.
-    **Find devices** looks for Gree air conditioners, pairs with new ones and updates addresses that changed.
-    **Add a Tuya light** adds one, or another one, from its details.
+    device, and for a Tuya light's ID, IP and local key. **Reconnect** in its row is for a light you've paired again,
+    which gives it a new ID and key.
+    **Check connections** tests each way of reaching your devices and fixes their IP addresses if they moved.
+    **Add device** opens the same guide as on Home.
   - **Connection:** you choose how the app reaches Tuya lights: **Home network only** (the default), **Automatic**
     (home network first, Tuya Cloud when that fails) or **Tuya Cloud only**. Below it are the Tuya details, with
     **Save and get local key**.
@@ -140,7 +141,7 @@ Uninstall from **Settings > Apps > Installed apps > Home Control**. Your setting
   Core" subscription in your Tuya project; the free trial has to be renewed from time to time.
 
 **Home network only** is the default, and never uses the cloud to control the light. Tuya is contacted only when you
-click **Save and get local key**. "Automatic" tries the home network first and falls back to the cloud, retrying the
+ask for a light's local key. "Automatic" tries the home network first and falls back to the cloud, retrying the
 home network after a minute. Settings from before 2.5.1 keep the connection they had.
 
 ### Air conditioners
@@ -201,8 +202,9 @@ the settings folder itself too, if it finds only the old one.
   - Libraries: Windows App SDK 1.8, CommunityToolkit SettingsControls (Windows Settings-style cards),
     H.NotifyIcon (tray icon), NAudio.Wasapi (audio capture).
 - `tests/`: tests for the engine, settings and protocols. `dotnet test tests` runs them, with no devices needed.
-- `probe/`: a small console program that tests the protocol code against the light. `Probe.exe gree` finds and
-  pairs the air conditioners, reads them and blinks the first one's display light.
+- `probe/`: a small console program that tests the protocol code against the light. `Probe.exe find` lists
+  what the Add device guide would find, and `Probe.exe gree` finds and pairs the air conditioners, reads them and blinks
+  the first one's display light.
 - Settings: `%APPDATA%\Home Control\config.json`. It holds your devices' keys and the Tuya Cloud secret, so keep
   it private.
 - The earlier Python versions (a PySide6 app and a browser panel) were removed after 2.4.1; they're in the git
@@ -210,19 +212,23 @@ the settings folder itself too, if it finds only the old one.
 
 ## First-time setup
 
-**The light.** Tuya lights need a *local key* for home network control. The Tuya Cloud project gets it for you:
+Click **Add device** and pick the brand. The app looks for its devices on your home network, connects to the one you
+pick, and asks what to call it.
+
+**Gree air conditioners** need nothing else.
+
+**Tuya lights** need a *local key*, which only Tuya can give out. The guide gets it for you with a free Tuya developer
+account, or you can paste it if you have it. To set up the account, once:
 
 1. Make a free account at iot.tuya.com and create a Cloud project (Smart Home). Pick the data centre your Smart Life
    account lives in; it isn't always the nearest one (accounts in Bangladesh, for example, are in Central Europe).
 2. In that project, go to Devices → Link App Account, and scan the QR code with the Smart Life app (Me → scan icon).
    Then click OK in the "Link App Account" dialog on the website.
-3. In Home Control, open Settings, enter the light's device ID (shown in the Tuya project's device list) and its IP
-   address, and save.
-4. Under Connection, enter the project's Access ID and Access Secret, and click **Save and get local key**.
-5. Click **Check connections**.
+3. Copy the project's Access ID and Access Secret into the guide.
 
-**Air conditioners.** Click **Find devices** in Settings. Units on the same network are found and paired
-automatically; rename them from their row.
+Tuya is contacted that once. After that the app talks to the light directly. If you pair the light again in the Smart
+Life app, it gets a new ID and key: choose **Reconnect** in its row in Settings, or just use **Add device**, which
+recognises it.
 
 ## Tested with
 

@@ -24,21 +24,19 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                             <ProgressRing x:Name="Busy" Width="18" Height="18" IsActive="False" />
                             <Button x:Name="CheckButton" Content="Check connections" Click="Check_Click"
-                                    ToolTipService.ToolTip="Tests each way of reaching your lights, and fixes their addresses if they moved" />
-                            <Button x:Name="FindButton" Content="Find devices" Style="{StaticResource AccentButtonStyle}" Click="Find_Click"
-                                    ToolTipService.ToolTip="Looks for devices on your home network, pairs with new ones and updates addresses that changed" />
+                                    ToolTipService.ToolTip="Tests each way of reaching your devices, and fixes their addresses if they moved" />
+                            <Button Content="Add device" Style="{StaticResource AccentButtonStyle}" Click="Add_Click"
+                                    ToolTipService.ToolTip="Finds devices on your home network and walks you through adding one" />
                         </StackPanel>
                     </Grid>
 
                     <StackPanel x:Name="DeviceList" Spacing="4" />
                     <tk:SettingsCard x:Name="NoDevicesCard" Header="No devices yet"
-                                     Description="Find devices looks for Gree air conditioners on your home network. Add a Tuya light below.">
+                                     Description="Add device finds them on your home network.">
                         <tk:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE946;" />
                         </tk:SettingsCard.HeaderIcon>
                     </tk:SettingsCard>
-                    <!-- One expander per brand whose devices can be added by entering their details -->
-                    <StackPanel x:Name="AddList" Spacing="4" />
                 </StackPanel>
 
                 <!-- Connection -->

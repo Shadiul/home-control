@@ -18,6 +18,15 @@ public interface IDeviceDriver
     /// <summary>The brand, as shown to the user.</summary>
     string Name { get; }
 
+    /// <summary>The kind of device it's mostly for: picks its icon in the list of brands.</summary>
+    string Kind => Kinds.Other;
+
+    /// <summary>What it supports, for the list of brands when adding a device ("Air conditioners that use the Gree+ app").</summary>
+    string About => "";
+
+    /// <summary>What to check when a search doesn't find a device, as sentences for the user.</summary>
+    string SearchTips => "Check that it has power and is on the same network as this PC.";
+
     /// <summary>Looks for devices on the home network. <paramref name="known"/> are this driver's saved ones.</summary>
     Task<IReadOnlyList<FoundDevice>> FindAsync(IReadOnlyList<DeviceRecord> known, CancellationToken ct = default);
 
@@ -35,6 +44,34 @@ public interface IDeviceDriver
 
     /// <summary>The kind of device the user can add by entering its <see cref="Details"/>, or null when they can't.</summary>
     string? AddByHand => null;
+
+    /// <summary>Pairing a device again in the brand's app gives it a new ID, so a saved one can come back as another.</summary>
+    bool PairingChangesId => false;
+
+    /// <summary>A way to get a device's secrets from the brand, or null when there's none (or no need).</summary>
+    IDetailLookup? Lookup => null;
+}
+
+/// <summary>Gets what the user would otherwise have to find and type, such as a device's key, from their account with the brand.</summary>
+public interface IDetailLookup
+{
+    /// <summary>The account it needs ("Tuya developer account").</summary>
+    string Account { get; }
+
+    /// <summary>How to get that account, one step per line, for someone who has never heard of it.</summary>
+    IReadOnlyList<string> Steps { get; }
+
+    /// <summary>What the account needs from the user. Saved with the app's settings.</summary>
+    IReadOnlyList<DetailField> Fields { get; }
+
+    string GetField(string key);
+    void SetField(string key, string value);
+
+    /// <summary>The account's details are filled in.</summary>
+    bool Ready { get; }
+
+    /// <summary>Asks the brand and fills in the record. Throws <see cref="LedException"/> when it refuses.</summary>
+    Task FillAsync(DeviceRecord record, CancellationToken ct = default);
 }
 
 /// <summary>Something the user enters about a device: its address, a key.</summary>
@@ -47,7 +84,7 @@ public sealed record DetailField(string Key, string Name, string Description = "
     public bool Secret { get; init; }
 
     /// <summary>The values to choose from, the usual one first. Empty when the user types it.</summary>
-    public IReadOnlyList<string> Options { get; init; } = [];
+    public IReadOnlyList<Choice> Options { get; init; } = [];
 
     /// <summary>What's wrong with a value the user entered, as a sentence for them, or null when it's fine.</summary>
     public Func<string, string?> Check { get; init; } = _ => null;
@@ -65,6 +102,17 @@ public sealed record FoundDevice(string Driver, string Kind, string HardwareId, 
 {
     /// <summary>Anything else worth saving (a protocol version, for example).</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Why the app can't use it, as a sentence for the user, or null when it can.</summary>
+    public string? Problem { get; init; }
+
+    /// <summary>What to save for it, before anything the user provides.</summary>
+    public DeviceRecord ToRecord()
+    {
+        var r = new DeviceRecord { Driver = Driver, Kind = Kind, HardwareId = HardwareId, Name = Name, Address = Address };
+        foreach (var (k, v) in Settings) r.Set(k, v);
+        return r;
+    }
 }
 
 /// <summary>The connection to one saved device. Its methods run on background threads.</summary>

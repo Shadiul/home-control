@@ -212,7 +212,7 @@ public sealed partial class QuickPanel : Window
         current = tabs.FirstOrDefault(t => keep != null && t.Device == keep.Device) ?? tabs.FirstOrDefault();
         bool any = current != null;
         TabScroll.Visibility = Body.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-        EmptyText.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+        EmptyPanel.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
         if (any) ShowTab();
         else Refresh();
     }
@@ -815,6 +815,12 @@ public sealed partial class QuickPanel : Window
             Host.Window.ShowPage(current != null ? "music" : "home");
             Host.Window.ShowAndFocus();
         }
+    }
+
+    void Add_Click(object sender, RoutedEventArgs e)
+    {
+        HidePanel();
+        Host.Window.AddDevice();
     }
 
     void Settings_Click(object sender, RoutedEventArgs e)
