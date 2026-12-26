@@ -57,14 +57,14 @@ The screens are made from your devices: pages, cards, tabs and menus appear for 
 only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**), **Climate**, **Other devices**,
 **Music sync**, and Settings (the gear on the right).
 
-- **Home:** a banner with the time of day and a drawing of the house: its window glows with the brightest light, and
+- **Home:** a banner with the time of day and the house seen from above: its lamp glows with the brightest light, and
   the AC blows air while any unit runs. It also shows the room temperatures and how many devices are connected.
   - **Scenes** set everything at once: **Cool down** (ACs to 24 °C with Turbo), **Movie** (light dim blue,
     running ACs on Quiet), **Sleep** (night light, ACs on Sleep at 27 °C) and **All off**. They reach every light and
     air conditioner, and leave other devices alone, since a plug may be running a fridge.
   - **Device cards:** each one is a dark scene lit by its device. A light's card has a bulb in the light's color
     and two fill sliders: **Brightness** (amber) and **Warmth** (on a warm-to-cool track, which also tints the
-    bulb, the card and the house window). Each air conditioner card shows the unit, with air flowing while it
+    bulb, the card and the house's lamp). Each air conditioner card shows the unit, with air flowing while it
     runs and a ring dial for the target temperature. Any other device shows what it measures, and a slider for the
     main thing you can set. The music sync card has a speaker and a play/stop button
     on a soft violet glow that breathes while sync runs. **Open ›** goes to the device's page.

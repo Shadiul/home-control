@@ -148,7 +148,7 @@ sealed class LightCard : DeviceHomeCard
             Use();
             Device.SetBrightness((int)v);
         };
-        // Warmth drives the bulb's colour, the card's light, the status, the chip and the house window.
+        // Warmth drives the bulb's colour, the card's light, the status, the chip and the house's lamp.
         warmSlider.ValueChanged += v =>
         {
             Use();

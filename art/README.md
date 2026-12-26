@@ -7,6 +7,7 @@ anything live over them: a light's color, a temperature, moving air.
 | --- | --- |
 | `icon.png` | The icon, large. The installer's pictures and the README use it. |
 | `make.ps1` | Turns Gemini's full-size pictures into the app's: cuts devices out of their plain background, crops the scenes, makes the layers the app colors, and builds `icon.ico`. |
+| `house.ps1` | Does the same for the house in Home's banner: the room, its lamp, the lamp's light and the window. |
 | `tray.ps1` | Draws the notification-area icon: the same house in two grays that show on a dark or a light taskbar. It needs no originals. |
 | `Art.cs` | The picture tools the scripts use. |
 | `originals/` | Gemini's full-size pictures. They're about 35 MB, so they aren't in the repository. |
@@ -34,6 +35,19 @@ The results are in `native/Assets/Art`, and `native/Art/Pictures.cs` loads them.
 > Smooth plain front panel, a thin dark air outlet slot along the bottom edge, and a small blank black glossy display
 > area at the lower right of the panel with nothing shown on it. The background is one perfectly flat, uniform, pure
 > green color (#00FF00) with no gradient, no wall and no shadow on it.
+
+**House**, for Home's banner. After making a new one, measure its lamp, window and air outlet again: `house.ps1` and
+`native/Art/HouseArt.xaml` have their places.
+
+> A miniature dollhouse with its roof removed, seen from above at a high three-quarter angle so you look down into one
+> cozy open living room. Only the two back walls stand, left and right, meeting at the back corner; the two front sides
+> are open. Thick cream walls with a dark navy blue trim along their top edges, warm wooden floor on a thick cream base.
+> High on the inside of the right back wall hangs one large modern white wall-mounted split air conditioner indoor unit,
+> clearly inside the room, with empty plain wall below it. On the left back wall one square window with four panes. In the
+> room: one plump light gray sofa against the left wall, a small round rug, and a tall floor lamp with a large plain white
+> fabric shade standing in the back corner, switched off, not glowing. One small green potted plant. Few, large, chunky
+> objects, readable at a very small size. The background is one perfectly flat, uniform, pure magenta color (#FF00FF) with
+> no gradient, no floor and no shadow on it.
 
 **Symbol**, for example Heat:
 

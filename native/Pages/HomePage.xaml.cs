@@ -169,7 +169,7 @@ public sealed partial class HomePage : Page
         var lights = Hub.Of(Kinds.Light).ToList();
         var acs = Hub.Of(Kinds.Climate).ToList();
         var lit = lights.Where(l => l.Shown?.On == true).ToList();
-        // The house window glows in the colour of the brightest light that's on.
+        // The lamp in the house glows in the colour of the brightest light that's on.
         var shown = lit.Select(l => l.Light!).OrderByDescending(l => l.Level).FirstOrDefault();
         var colour = HomeCard.ColourOf(shown);
         bool anyAc = acs.Any(a => a.Shown?.On == true);

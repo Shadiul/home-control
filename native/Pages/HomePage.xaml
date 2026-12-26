@@ -52,7 +52,7 @@
                                        Foreground="White" TextWrapping="Wrap" />
                             <c:WrapPanel x:Name="HeroChips" Margin="0,6,0,0" HorizontalSpacing="8" VerticalSpacing="8" />
                         </StackPanel>
-                        <art:HouseArt x:Name="House" Grid.Column="1" VerticalAlignment="Center" />
+                        <art:HouseArt x:Name="House" Grid.Column="1" VerticalAlignment="Center" Margin="0,-18" />
                     </Grid>
                 </Grid>
 

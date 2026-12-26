@@ -45,6 +45,12 @@ public static class Art
         return From(p, w, h);
     }
 
+    // Takes away what is less solid than the given amount (0-1), such as a shadow on the background.
+    public static Bitmap Solid(Bitmap b, double from)
+    {
+        var p = Bytes(b); for (int i = 3; i < p.Length; i += 4) p[i] = C(255 * Math.Max(0, (p[i] / 255.0 - from) / (1 - from))); return From(p, b.Width, b.Height);
+    }
+
     // Keeps the large pieces and clears stray specks left by the picture's compression.
     static void Biggest(byte[] p, int w, int h)
     {
@@ -150,14 +156,6 @@ public static class Art
         var p = Bytes(cut); int w = cut.Width, h = cut.Height;
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int i = (y * w + x) * 4; p[i + 3] = C(p[i + 3] * Math.Max(0, Math.Min(1, amount((x + 0.5) / w, (y + 0.5) / h)))); p[i] = p[i + 1] = p[i + 2] = 255; }
         return From(p, w, h);
-    }
-
-    // The four panes of the window, as a white mask the size of the whole picture.
-    public static Bitmap Panes(Bitmap cut, params int[] e)
-    {
-        var b = new Bitmap(cut.Width, cut.Height, PixelFormat.Format32bppArgb);
-        using (var g = Graphics.FromImage(b)) { g.SmoothingMode = SmoothingMode.AntiAlias; for (int i = 0; i < e.Length; i += 4) g.FillRectangle(Brushes.White, e[i], e[i + 1], e[i + 2] - e[i], e[i + 3] - e[i + 1]); }
-        return b;
     }
 
     // A round piece of a picture.
