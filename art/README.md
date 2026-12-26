@@ -7,7 +7,8 @@ anything live over them: a light's color, a temperature, moving air.
 | --- | --- |
 | `icon.png` | The icon, large. The installer's pictures and the README use it. |
 | `make.ps1` | Turns Gemini's full-size pictures into the app's: cuts devices out of their plain background, crops the scenes, makes the layers the app colors, and builds `icon.ico`. |
-| `Art.cs` | The picture tools `make.ps1` uses. |
+| `tray.ps1` | Draws the notification-area icon: the same house in two grays that show on a dark or a light taskbar. It needs no originals. |
+| `Art.cs` | The picture tools the scripts use. |
 | `originals/` | Gemini's full-size pictures. They're about 35 MB, so they aren't in the repository. |
 
 The results are in `native/Assets/Art`, and `native/Art/Pictures.cs` loads them. After changing the icon, also run

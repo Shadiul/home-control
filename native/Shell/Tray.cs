@@ -31,7 +31,7 @@ sealed class Tray : IDisposable
         icon = new TaskbarIcon
         {
             ToolTipText = AppInfo.Name,
-            Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "icon.ico")),
+            Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "tray.ico"), WinIntegration.SmallIconSize, WinIntegration.SmallIconSize),
             ContextMenuMode = ContextMenuMode.PopupMenu,
             ContextFlyout = menu,
             NoLeftClickDelay = true,

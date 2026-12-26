@@ -47,4 +47,13 @@ public static partial class WinIntegration
 
     [LibraryImport("user32.dll")]
     public static partial uint GetDpiForWindow(IntPtr hWnd);
+
+    /// <summary>The size Windows shows notification-area icons at. An icon loaded at this size stays sharp.</summary>
+    public static int SmallIconSize => GetSystemMetricsForDpi(49, GetDpiForSystem()); // SM_CXSMICON
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetricsForDpi(int index, uint dpi);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForSystem();
 }
