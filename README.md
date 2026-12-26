@@ -71,8 +71,8 @@ only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**
   - **Add device** finds new devices on your network and walks you through adding one.
 - **Color swatches** look the same everywhere: a soft rounded tile holding a round swatch; the picked one gets a
   ring and a glow in its own color.
-- **Fill sliders** (Home, Music sync and the quick panel): the whole rounded pill is the slider. Drag or click
-  anywhere on it, or use the arrow keys.
+- **Fill sliders** (Home, Light, Music sync, a device's other options and the quick panel): the whole rounded pill is
+  the slider. Drag or click anywhere on it, or use the arrow keys.
 - **Light:** the light's name and connection under the title, and the power switch on the right. With several lights,
   there's a tab for each, with **Rename** beside them.
   - **Preview:** a realistic bulb that glows in the light's color, brighter and wider the higher the brightness.
@@ -106,7 +106,7 @@ only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**
   - **Fan and airflow:** three panels, each a picture with its own arc slider:
     - **Fan speed:** a round fan inside a 270° ring (Low at the bottom left, round the top, to High). The rotor
       spins faster, and rings of air circle it, more and faster, at each step. It stands still while the unit is off.
-    - **Up and down:** the unit seen from the side on its wall, with the louvre flap and the air beam, from
+    - **Up and down:** the unit seen from the side on its wall, with the louver flap and the air beam, from
       straight ahead to straight down.
     - **Left and right:** the unit seen from the front, from far left to far right.
 
