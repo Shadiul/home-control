@@ -7,6 +7,7 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
@@ -85,12 +86,46 @@ public sealed partial class MainWindow : Window
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern IntPtr GetForegroundWindow();
 
-    public void ShowAndFocus()
+    /// <summary>
+    /// Brings the window up from the tray, the taskbar or behind other windows. Windows shows a window before its content is
+    /// drawn, so it would be an empty frame at first: it stays invisible until it has drawn, for a quarter of a second at most.
+    /// </summary>
+    public async void ShowAndFocus()
     {
-        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
-        AppWindow.Show();
-        Activate();
-        WinIntegration.SetForegroundWindow(hwnd);
+        var minimized = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p ? p : null;
+        bool wait = minimized != null || !AppWindow.IsVisible;
+        if (wait) WinIntegration.SetInvisible(hwnd, true);
+        try
+        {
+            minimized?.Restore();
+            AppWindow.Show();
+            Activate();
+            WinIntegration.SetForegroundWindow(hwnd);
+            if (wait)
+            {
+                // From the taskbar, frames count before its content is back: that takes about a tenth of a second.
+                var drawn = minimized == null ? DrawnAsync() : Task.WhenAll(DrawnAsync(), Task.Delay(150));
+                await Task.WhenAny(drawn, Task.Delay(250));
+            }
+        }
+        finally
+        {
+            if (wait) WinIntegration.SetInvisible(hwnd, false);
+        }
+    }
+
+    /// <summary>Done when the app's windows have drawn a few frames: the first ones can still be empty.</summary>
+    public static async Task DrawnAsync()
+    {
+        var drawn = new TaskCompletionSource();
+        int frames = 0;
+        void Count(object? sender, object e)
+        {
+            if (++frames == 3) drawn.TrySetResult();
+        }
+        CompositionTarget.Rendering += Count;
+        await drawn.Task;
+        CompositionTarget.Rendering -= Count;
     }
 
     public void ApplyTheme(string theme)

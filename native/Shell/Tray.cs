@@ -35,11 +35,15 @@ sealed class Tray : IDisposable
             ContextMenuMode = ContextMenuMode.PopupMenu,
             ContextFlyout = menu,
             NoLeftClickDelay = true,
-            LeftClickCommand = OnUi(app.ToggleQuickPanel),
+            LeftClickCommand = OnUi(app.OnTrayClick), // the panel allows for a second click itself
             DoubleClickCommand = OnUi(app.OpenFromTray),
         };
         Update();
         icon.ForceCreate(false); // false: don't put the app in Windows' efficiency mode (music sync needs the CPU)
+        icon.TrayIcon.MessageWindow.MouseEventReceived += (_, e) =>
+        {
+            if (e.MouseEvent == H.NotifyIcon.Core.MouseEvent.IconLeftMouseDown) app.OnTrayPress();
+        };
 
         app.Devices.Changed += Update;
         app.Devices.ListChanged += Update;

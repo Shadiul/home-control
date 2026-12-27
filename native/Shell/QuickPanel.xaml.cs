@@ -8,6 +8,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Graphics;
@@ -107,6 +108,8 @@ public sealed partial class QuickPanel : Window
         AppWindow.Title = AppInfo.Name;
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "icon.ico"));
         AppWindow.IsShownInSwitchers = false;
+        WinIntegration.SetInvisible(hwnd, true);
+        WinIntegration.TurnOffTransitions(hwnd); // it has its own, shorter one
         if (AppWindow.Presenter is OverlappedPresenter p)
         {
             p.SetBorderAndTitleBar(true, false); // Windows 11 gives it rounded corners and a shadow, like its own flyouts
@@ -115,7 +118,7 @@ public sealed partial class QuickPanel : Window
         }
         Activated += (_, e) =>
         {
-            if (e.WindowActivationState == WindowActivationState.Deactivated && AppWindow.IsVisible) HidePanel();
+            if (e.WindowActivationState == WindowActivationState.Deactivated && open) HidePanel();
         };
         AppWindow.Closing += (_, e) =>
         {
@@ -137,38 +140,77 @@ public sealed partial class QuickPanel : Window
 
     // ------------------------------------------------------------ showing and hiding
 
-    public bool IsOpen => AppWindow.IsVisible;
+    // The window is made and drawn ahead, and kept invisible until it's opened: Windows would show it empty at first,
+    // and a second click can still turn the first into a double-click, which opens the app instead.
 
-    /// <summary>The notification-area icon was clicked.</summary>
-    public void Toggle()
+    bool open;
+    int turn; // counts openings and closings, so an opening can tell it was overtaken
+
+    /// <summary>The notification-area icon was clicked. True when that closed the panel, false when it wasn't open.</summary>
+    public bool CloseByClick()
     {
-        if (AppWindow.IsVisible)
+        if (open)
         {
             HidePanel();
-            return;
+            return true;
         }
         // The click that took the focus away has already closed it: don't open it straight back up.
-        if (Environment.TickCount64 - hiddenAt < 350) return;
-        ShowPanel();
+        return Environment.TickCount64 - hiddenAt < 350;
     }
 
-    void ShowPanel()
+    /// <summary>Draws the panel once without showing it, so it opens quickly the first time too.</summary>
+    public async void Prepare()
     {
-        ApplyTheme(Host.Config.Theme);
-        Place();
-        AppWindow.Show();
-        ShowTab();
+        int mine = ++turn;
+        await DrawAsync();
+        if (mine == turn) AppWindow.Hide();
+    }
+
+    /// <summary>Shows the panel when it's drawn, and no sooner than after <paramref name="wait"/> ms.</summary>
+    public async void Open(int wait)
+    {
+        int mine = ++turn;
+        await Task.WhenAll(DrawAsync(), Task.Delay(wait));
+        if (mine != turn) return;
+        open = true;
+        SlideIn();
+        WinIntegration.SetInvisible(hwnd, false);
         Activate();
         WinIntegration.SetForegroundWindow(hwnd);
     }
 
+    async Task DrawAsync()
+    {
+        ApplyTheme(Host.Config.Theme);
+        Place();
+        AppWindow.Show(false); // still invisible, and it doesn't take the focus
+        if (current is { Device: null }) ShowTab(); // lists the sound sources again
+        else Refresh();
+        await Task.WhenAny(MainWindow.DrawnAsync(), Task.Delay(250));
+    }
+
+    /// <summary>A short rise into place, unless animations are turned off in Windows.</summary>
+    void SlideIn()
+    {
+        if (!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled) return;
+        ElementCompositionPreview.SetIsTranslationEnabled(Root, true);
+        var visual = ElementCompositionPreview.GetElementVisual(Root);
+        var rise = visual.Compositor.CreateScalarKeyFrameAnimation();
+        rise.InsertKeyFrame(0, 10);
+        rise.InsertKeyFrame(1, 0, visual.Compositor.CreateCubicBezierEasingFunction(new(0, 0), new(0, 1)));
+        rise.Duration = TimeSpan.FromMilliseconds(90);
+        visual.StartAnimation("Translation.Y", rise);
+    }
+
     public void HidePanel()
     {
-        hiddenAt = Environment.TickCount64;
+        turn++;
+        if (open) hiddenAt = Environment.TickCount64;
+        open = false;
+        WinIntegration.SetInvisible(hwnd, true);
         AppWindow.Hide();
         speaker.Show(false); // no animation while hidden
     }
-
     void ApplyTheme(string theme) => Root.RequestedTheme = theme switch
     {
         "light" => ElementTheme.Light,
@@ -832,6 +874,7 @@ public sealed partial class QuickPanel : Window
     {
         AppWindow.MoveAndResize(new RectInt32(-30000, -30000, (int)(PanelWidth * WinIntegration.GetDpiForWindow(hwnd) / 96.0),
                                               (int)(PanelHeight * WinIntegration.GetDpiForWindow(hwnd) / 96.0)));
+        WinIntegration.SetInvisible(hwnd, false);
         AppWindow.Show();
         await Task.Delay(800);
         foreach (var theme in new[] { "light", "dark" })

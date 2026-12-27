@@ -45,6 +45,23 @@ public static partial class WinIntegration
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool AllowSetForegroundWindow(uint processId);
 
+    /// <summary>Keeps a window off the screen while it still draws, unlike hiding it.</summary>
+    public static void SetInvisible(IntPtr hWnd, bool invisible)
+    {
+        int value = invisible ? 1 : 0;
+        _ = DwmSetWindowAttribute(hWnd, 13, ref value, sizeof(int)); // DWMWA_CLOAK
+    }
+
+    /// <summary>Windows doesn't animate this window opening and closing.</summary>
+    public static void TurnOffTransitions(IntPtr hWnd)
+    {
+        int value = 1;
+        _ = DwmSetWindowAttribute(hWnd, 3, ref value, sizeof(int)); // DWMWA_TRANSITIONS_FORCEDISABLED
+    }
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmSetWindowAttribute(IntPtr hWnd, int attribute, ref int value, int size);
+
     [LibraryImport("user32.dll")]
     public static partial uint GetDpiForWindow(IntPtr hWnd);
 
