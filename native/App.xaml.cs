@@ -108,6 +108,13 @@ public partial class App : Application
         quickPanel.Toggle();
     }
 
+    /// <summary>The icon was double-clicked. The first click didn't wait to see if a second would follow, so it has opened the quick panel.</summary>
+    public void OpenFromTray()
+    {
+        if (quickPanel?.IsOpen == true) quickPanel.HidePanel();
+        Window.ShowAndFocus();
+    }
+
     public void ToggleWindow()
     {
         if (Window.AppWindow.IsVisible && Window.IsForeground) Window.AppWindow.Hide();

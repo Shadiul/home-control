@@ -162,7 +162,7 @@ public sealed partial class QuickPanel : Window
         WinIntegration.SetForegroundWindow(hwnd);
     }
 
-    void HidePanel()
+    public void HidePanel()
     {
         hiddenAt = Environment.TickCount64;
         AppWindow.Hide();

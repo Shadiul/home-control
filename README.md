@@ -133,7 +133,7 @@ only what it can do. Pages are along the top: **Home**, **Light** (or **Lights**
   - **App:** theme, "Keep running next to the clock" and "Start with Windows".
   - **Updates:** check for a new version, and whether to look every day.
   - **About:** the version, and a button to open the settings folder.
-- **Notification area icon:** a small house in two grays. Click it to open the
+- **Notification area icon:** a small house in two grays. Double-click it to open the app, or click once for the
   **quick panel** just above the taskbar. It has a tab per device and one for music sync, each with a picture of the
   device lit by its state, its name and status, and a big power button. Below it, on a soft wash of the device's color:
   - **Light:** brightness and warmth sliders, 8 colors and 6 scenes.
