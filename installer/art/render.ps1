@@ -1,4 +1,4 @@
-# Renders the installer's wizard images from the app icon (icon.svg, beside this file):
+# Renders the installer's wizard images from the app icon (art\icon.png):
 #   wizard-<scale>.png       the side panel on the welcome and Finish pages, for Windows in light mode
 #   wizard-dark-<scale>.png  the same for dark mode
 #   small-<scale>.png        the icon at the top right of the other pages (transparent, both modes)
@@ -16,7 +16,7 @@ if (-not $browser) { throw 'Microsoft Edge or Google Chrome is needed to render 
 
 $work = Join-Path ([IO.Path]::GetTempPath()) 'home-control-installer-art'
 New-Item -ItemType Directory -Force $work | Out-Null
-$icon = 'file:///' + ((Join-Path $PSScriptRoot 'icon.svg') -replace '\\', '/')
+$icon = 'file:///' + ((Resolve-Path (Join-Path $PSScriptRoot '..\..\art\icon.png')).Path -replace '\\', '/')
 
 # Image areas from Inno Setup's help (WizardImageFile, WizardSmallImageFile), per scale.
 #           scale, side panel w x h, small image

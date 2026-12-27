@@ -67,14 +67,14 @@ public sealed class TuyaKeyLookup(AppConfig config) : IDetailLookup
     public IReadOnlyList<string> Steps { get; } =
     [
         "Make a free account at iot.tuya.com and create a Cloud project of the type Smart Home.",
-        "Pick the data centre your app account is in. For most of Europe, Africa and South Asia that's Central Europe.",
+        "Pick the data center your app account is in. For most of Europe, Africa and South Asia that's Central Europe.",
         "In the project, open Devices, then Link App Account, and scan its QR code with the Smart Life app (Me, then the scan icon).",
         "Copy the Access ID and Access Secret from the project's Overview page.",
     ];
 
     public IReadOnlyList<DetailField> Fields { get; } =
     [
-        new("region", "Data centre", "Where your app account is") { Options = TuyaCloud.Regions.Select(r => new Choice(r.Code, r.Label)).ToList() },
+        new("region", "Data center", "Where your app account is") { Options = TuyaCloud.Regions.Select(r => new Choice(r.Code, r.Label)).ToList() },
         new("api_key", "Access ID") { Check = v => v.Length > 0 ? null : "Enter the project's Access ID." },
         new("api_secret", "Access Secret") { Secret = true },
     ];
@@ -104,7 +104,7 @@ public sealed class TuyaKeyLookup(AppConfig config) : IDetailLookup
         }
         catch (LedException e) when (e.Message.Contains("(code 1106)"))
         {
-            throw new LedException("Tuya doesn't show this device to your project. Check the data centre, and that your app account is linked to the project. " + e.Message);
+            throw new LedException("Tuya doesn't show this device to your project. Check the data center, and that your app account is linked to the project. " + e.Message);
         }
         if (info.LocalKey.Length == 0) throw new LedException("Tuya didn't return a local key for this device.");
         record.Set("key", info.LocalKey);

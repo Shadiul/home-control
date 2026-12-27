@@ -227,7 +227,7 @@ public sealed partial class FanScene : Canvas
 public sealed partial class SideUnitScene : Canvas
 {
     static readonly double[] Angles = [0, 22.5, 45, 67.5, 90];
-    readonly Rectangle wall = new() { Width = 6, Height = 168, RadiusX = 2, RadiusY = 2 };
+    readonly Rectangle wall = new() { Width = 6, Height = 176, RadiusX = 2, RadiusY = 2 };
     readonly Path beam = new();
     readonly Path flap = new() { Stroke = new SolidColorBrush(Draw.Blade), StrokeThickness = 3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
 
@@ -237,14 +237,9 @@ public sealed partial class SideUnitScene : Canvas
         Height = ArcSelector.StageHeight;
         // Drawn 14px higher, so the unit, its arc and labels span the same height as the other two panels.
         RenderTransform = new TranslateTransform { Y = -14 };
-        Children.Add(Draw.At(wall, 26, 24));
+        Children.Add(Draw.At(wall, 46, 16));
         Children.Add(beam);
-        Children.Add(Draw.Shape("M32 34H96A18 18 0 0 1 114 52V74L97 98H32Z",
-            Draw.Gradient(new(0, 0), new(1, 1), (0, Paint.Hex(0xFFFFFF)), (0.65, Paint.Hex(0xEEF0F2)), (1, Paint.Hex(0xD5DADF))),
-            new SolidColorBrush(Draw.Stroke)));
-        Children.Add(Draw.Shape("M38 40h50M38 45h46", null, new SolidColorBrush(Draw.Stroke), 1.2, round: true));
-        Children.Add(Draw.Shape("M110.5 54v16", null, new SolidColorBrush(Paint.Hex(0xFFFFFF)), 2, round: true));
-        Children.Add(Draw.Shape("M114 74L97 98H88L105 73.5Z", new SolidColorBrush(Draw.Outlet)));
+        Children.Add(Draw.At(Pictures.Image("ac-side", 65, 78), 52, 20));
         Children.Add(flap);
     }
 
@@ -254,7 +249,7 @@ public sealed partial class SideUnitScene : Canvas
         wall.Fill = Palette.B(p.Track);
         int vi = swing || index < 0 ? 2 : index;
         double vd = Angles[vi], rad = vd * Math.PI / 180;
-        flap.Data = Draw.Geo($"M101 86 L{Draw.F(101 + 14 * Math.Cos(rad))} {Draw.F(86 + 14 * Math.Sin(rad))}");
+        flap.Data = Draw.Geo($"M102 87 L{Draw.F(102 + 13 * Math.Cos(rad))} {Draw.F(87 + 13 * Math.Sin(rad))}");
         double half = swing ? 46 : 11, len = 74, c = swing ? 45 : vd;
         string Q(double deg, double rr) => $"{Draw.F(103 + rr * Math.Cos(deg * Math.PI / 180))} {Draw.F(88 + rr * Math.Sin(deg * Math.PI / 180))}";
         beam.Data = Draw.Geo($"M{Q(c - half, 6)} L{Q(c - half, len)} A{len} {len} 0 0 1 {Q(c + half, len)} L{Q(c + half, 6)} Z");
@@ -276,15 +271,10 @@ public sealed partial class FrontUnitScene : Canvas
         Width = ArcSelector.StageWidth;
         Height = ArcSelector.StageHeight;
         Children.Add(beam);
-        Children.Add(Draw.At(new Rectangle
-        {
-            Width = 148, Height = 50, RadiusX = 14, RadiusY = 14, Stroke = new SolidColorBrush(Draw.Stroke),
-            Fill = Draw.Vertical((0, Paint.Hex(0xFFFFFF)), (0.7, Paint.Hex(0xF1F3F5)), (1, Paint.Hex(0xDDE1E5))),
-        }, 66, 22));
-        Children.Add(Draw.Shape("M80 30h120M80 34h120", null, new SolidColorBrush(Paint.Hex(0xC9CED4)), 1.2, round: true));
-        Children.Add(Draw.At(new Rectangle { Width = 26, Height = 11, RadiusX = 3, RadiusY = 3, Fill = new SolidColorBrush(Paint.Hex(0x1E2730)) }, 176, 40));
-        Children.Add(Draw.At(display, 176, 40.5));
-        Children.Add(Draw.Shape("M72 58H208V63A9 9 0 0 1 199 72H81A9 9 0 0 1 72 63Z", new SolidColorBrush(Draw.Outlet)));
+        Children.Add(Draw.At(Pictures.Image("ac", 150, 51.6), 65, 19));
+        Children.Add(Draw.At(new Rectangle { Width = 28, Height = 11, RadiusX = 2.5, RadiusY = 2.5, Fill = new SolidColorBrush(Paint.Hex(0x14181D)) }, 178.5, 50.5));
+        Children.Add(Draw.At(display, 179.5, 51));
+        Children.Add(Draw.At(new Rectangle { Width = 126, Height = 5, RadiusX = 2, RadiusY = 2, Fill = new SolidColorBrush(Draw.Outlet) }, 77, 65.5));
         Children.Add(Draw.At(blade, 78, 64));
     }
 
@@ -299,7 +289,7 @@ public sealed partial class FrontUnitScene : Canvas
         beam.Fill = Draw.Vertical((0, Paint.WithAlpha(p.Accent, 0.4)), (1, Paint.WithAlpha(p.Accent, 0)));
         beam.Opacity = index < 0 && !swing ? 0.55 : 1;
         display.Text = on ? $"{target}°" : "--";
-        Canvas.SetTop(blade, 64 - vertical * 0.6);
-        blade.Height = 2 + vertical * 1.3;
+        Canvas.SetTop(blade, 68.5);
+        blade.Height = 2 + vertical * 0.8;
     }
 }

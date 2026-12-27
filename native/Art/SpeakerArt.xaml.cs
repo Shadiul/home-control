@@ -29,6 +29,6 @@ public sealed partial class SpeakerArt : UserControl
         double k = 0.55 + 0.45 * Math.Clamp(level, 0, 1);
         Path[] right = [WaveR1, WaveR2, WaveR3], left = [WaveL1, WaveL2, WaveL3];
         for (int i = 0; i < 3; i++) right[i].Opacity = left[i].Opacity = BaseOpacity[i] * k;
-        WooferScale.ScaleX = WooferScale.ScaleY = 1 + 0.08 * Math.Clamp(bass, 0, 1);
+        WooferScale.ScaleX = WooferScale.ScaleY = 1 + 0.05 * Math.Clamp(bass, 0, 1);
     }
 }

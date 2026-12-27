@@ -31,7 +31,7 @@ public static class FeatureText
         [Keys.Health] = new("\uE8BE", "Ionizer, on units that have one",
             "Turns on the built-in ionizer to help freshen the air. Only some units have one; on others this does nothing."),
         [Keys.XFan] = new("\uEDA8", "Dries the coil after turning off",
-            "After you turn the unit off in Cool or Dry, the fan keeps running briefly to dry the inside, which helps prevent mould and musty smells."),
+            "After you turn the unit off in Cool or Dry, the fan keeps running briefly to dry the inside, which helps prevent mold and musty smells."),
         [Keys.Power] = new("\uE7E8", ""),
         [Keys.Mode] = new("\uE713", ""),
         [Keys.FanSpeed] = new("\uEC4A", "How fast the fan runs"),
@@ -177,7 +177,7 @@ public sealed partial class FeatureCards : UserControl
     (FrameworkElement, Action<DeviceState?, bool>) Range(DeviceSession session, RangeFeature f)
     {
         var value = new TextBlock { FontSize = 14, MinWidth = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        var slider = new ThickSlider(f.Name)
+        var slider = new FillSlider(f.Name, showText: false, height: 44)
         {
             Minimum = f.Min, Maximum = f.Max, SmallChange = Math.Max(1, f.Step), LargeChange = Math.Max(f.Step, (f.Max - f.Min) / 10),
             Width = 180, VerticalAlignment = VerticalAlignment.Center,
@@ -188,9 +188,9 @@ public sealed partial class FeatureCards : UserControl
             var p = Palette.For(this);
             int? v = st?.Int(f.Key);
             if (v != null && !slider.IsDragging) slider.Value = v.Value;
-            slider.SetColours(Palette.B(p.Track), Palette.B(p.Accent), null, p.Accent);
+            slider.SetColours(p, null, FillSlider.FillOf(p.Accent, 0.55, 0.9), p.Text);
             slider.IsEnabled = enabled;
-            slider.ValueText = value.Text = v is { } n ? FeatureText.Value(n, f.Unit) : "--";
+            slider.Text = value.Text = v is { } n ? FeatureText.Value(n, f.Unit) : "--";
         });
     }
 

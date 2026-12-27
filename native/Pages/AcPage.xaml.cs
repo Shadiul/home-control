@@ -33,7 +33,7 @@ public sealed partial class AcPage : Page, IDevicePage
     // Louvres: "1" to "5" are fixed positions, "swing" is a full swing and "default" lets the unit decide.
     // "swing_1" to "swing_5" swing over part of the range (set from the remote).
     static readonly string[] VerticalNames = ["Straight ahead", "Slightly down", "Halfway down", "Mostly down", "Straight down"];
-    static readonly string[] HorizontalNames = ["Far left", "Left", "Centre", "Right", "Far right"];
+    static readonly string[] HorizontalNames = ["Far left", "Left", "Center", "Right", "Far right"];
     static readonly string[] PartSwingNames = ["lower part", "lower middle", "middle", "upper middle", "upper part"];
     static readonly string[] FanLevelNames = ["Low", "Medium-low", "Medium", "Medium-high", "High"];
 
@@ -55,6 +55,7 @@ public sealed partial class AcPage : Page, IDevicePage
         public required Grid Face;
         public required Border Tint, Badge;
         public required IconParts Icon, Mark;
+        public Image? Picture;
         public required TextBlock Name, Desc;
     }
 
@@ -266,6 +267,12 @@ public sealed partial class AcPage : Page, IDevicePage
         mark.Box.HorizontalAlignment = HorizontalAlignment.Right;
         mark.Box.VerticalAlignment = VerticalAlignment.Center;
         mark.Box.Margin = new Thickness(0, 0, 10, 0);
+        var picture = DeviceLook.ModePicture(mode.Value) is { } file ? Pictures.Image(file, 46, 46) : null;
+        if (picture != null)
+        {
+            picture.HorizontalAlignment = HorizontalAlignment.Right;
+            picture.Margin = new Thickness(0, 0, 8, 0);
+        }
         var glyph = Icon(icon, 20, 1.8);
         var badge = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(19), Child = glyph.Box };
         var name = new TextBlock { Text = mode.Name, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
@@ -275,7 +282,7 @@ public sealed partial class AcPage : Page, IDevicePage
             CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1),
             Children =
             {
-                tint, hover, mark.Box,
+                tint, hover, (UIElement?)picture ?? mark.Box,
                 ModeContent(badge, name, sub),
             },
         };
@@ -289,7 +296,7 @@ public sealed partial class AcPage : Page, IDevicePage
         Grid.SetRow(button, index == 0 ? 0 : place / 2);
         Grid.SetColumn(button, index == 0 ? 0 : place % 2);
         if (firstAcross && index == 0) Grid.SetColumnSpan(button, 2);
-        var card = new ModeCard { Mode = mode.Value, Button = button, Face = face, Tint = tint, Badge = badge, Icon = glyph, Mark = mark, Name = name, Desc = sub };
+        var card = new ModeCard { Mode = mode.Value, Button = button, Face = face, Tint = tint, Badge = badge, Icon = glyph, Mark = mark, Picture = picture, Name = name, Desc = sub };
         modeCards.Add(card);
         return card;
     }
@@ -302,7 +309,7 @@ public sealed partial class AcPage : Page, IDevicePage
         badge.VerticalAlignment = VerticalAlignment.Center;
         return new Grid
         {
-            ColumnSpacing = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 12, 56, 12),
+            ColumnSpacing = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 12, 54, 12),
             ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
             Children = { badge, texts },
         };
@@ -492,6 +499,7 @@ public sealed partial class AcPage : Page, IDevicePage
             c.Name.Foreground = Palette.B(p.Text);
             c.Desc.Foreground = Palette.B(p.Text3);
         }
+        if (c.Picture != null) c.Picture.Opacity = selected ? 1 : 0.6;
         AutomationProperties.SetItemStatus(c.Button, selected ? "Selected" : "");
     }
 

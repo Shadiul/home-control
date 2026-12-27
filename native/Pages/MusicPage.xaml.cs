@@ -19,10 +19,10 @@ public sealed partial class MusicPage : Page
 {
     static readonly (string Key, string Name, string Desc, uint Colour)[] Styles =
     [
-        ("pulse", "Pulse", "One colour that breathes with the volume", 0),
+        ("pulse", "Pulse", "One color that breathes with the volume", 0),
         ("spectrum", "Spectrum", "Bass shows red, mids green, treble blue", 0x3DAA67),
-        ("beat", "Beat", "A new colour and a flash on every beat", 0xE8A23C),
-        ("party", "Party", "Colours spin faster as the music gets louder", 0x8A5BE0),
+        ("beat", "Beat", "A new color and a flash on every beat", 0xE8A23C),
+        ("party", "Party", "Colors spin faster as the music gets louder", 0x8A5BE0),
     ];
 
     // Pulse colours: the hue sent to the light, and the colour shown (the shared swatch colours).
@@ -257,7 +257,7 @@ public sealed partial class MusicPage : Page
             AutomationProperties.SetItemStatus(s.Button, on ? "Selected" : "");
         }
         foreach (var (tile, hue) in pulseButtons) tile.Show(p, hue == m.Hue);
-        PulseDesc.Text = m.Style == "pulse" ? "The colour the Pulse style breathes in" : "For the Pulse style. Picking one switches to it";
+        PulseDesc.Text = m.Style == "pulse" ? "The color the Pulse style breathes in" : "For the Pulse style. Picking one switches to it";
         syncing = false;
     }
 

@@ -22,8 +22,7 @@ public sealed partial class AcFrontArt : UserControl
         Display.Text = on && target is { } t ? $"{t}°" : "--";
         Display.Foreground = new SolidColorBrush(on ? (warm ? Paint.Hex(0xFFB27A) : Paint.Hex(0x6FD3FF)) : Paint.Hex(0x55606B));
         Led.Fill = new SolidColorBrush(on ? Paint.Hex(0x3DD68C) : Paint.Hex(0x5A6068));
-        Canvas.SetTop(Blade, on ? 64 : 66);
-        Blade.Height = on ? 7 : 3;
+        Outlet.Visibility = Blade.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         var air = warm ? Paint.Hex(0xFFD2B0) : Paint.Hex(0xCFEAFF);
         AirBrush.GradientStops[0].Color = Paint.WithAlpha(air, 0.75);
         AirBrush.GradientStops[1].Color = Paint.WithAlpha(air, 0);

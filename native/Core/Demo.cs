@@ -92,7 +92,7 @@ public sealed class DemoDriver(IDeviceDriver real) : IDeviceDriver
         if (Id == GreeDriver.DriverId)
             return [.. here, New(Kinds.Climate, "020000000003", "Office", "192.168.1.62", null), New(Kinds.Climate, "020000000009", "Refuses", "192.168.1.69", null)];
         if (Id == WizDriver.DriverId)
-            return [.. here, New(Kinds.Light, "demo00000001", "WiZ colour light", "192.168.1.64", null) with { Settings = new Dictionary<string, string> { ["module"] = "ESP01_SHRGB_03" } },
+            return [.. here, New(Kinds.Light, "demo00000001", "WiZ color light", "192.168.1.64", null) with { Settings = new Dictionary<string, string> { ["module"] = "ESP01_SHRGB_03" } },
                     New(Kinds.Other, "demo00000002", "WiZ plug", "192.168.1.65", null) with { Settings = new Dictionary<string, string> { ["module"] = "ESP10_SOCKET_06" } }];
         if (Id == WledDriver.DriverId)
             return [.. here, New(Kinds.Light, "demo00000003", "Desk strip", "192.168.1.66", null)];
@@ -218,7 +218,7 @@ public sealed class SampleDriver : IDeviceDriver
     [
         ("strip", Kinds.Light, "TV strip",
             [
-                new ToggleFeature(Keys.Power, "Power"), new RangeFeature(Keys.Brightness, "Brightness", 1, 100, Unit: "%"), new ColourFeature(Keys.Colour, "Colour"),
+                new ToggleFeature(Keys.Power, "Power"), new RangeFeature(Keys.Brightness, "Brightness", 1, 100, Unit: "%"), new ColourFeature(Keys.Colour, "Color"),
                 new ChoiceFeature("effect", "Effect", [new("none", "None"), new("rainbow", "Rainbow"), new("candle", "Candle"), new("waves", "Waves")]) { Description = "A moving pattern along the strip" },
                 new RangeFeature("effect_speed", "Effect speed", 1, 10),
             ],

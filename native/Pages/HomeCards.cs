@@ -134,7 +134,7 @@ sealed class LightCard : DeviceHomeCard
 {
     static MusicSync Sync => App.Instance!.Sync;
 
-    readonly BulbArt bulb = new();
+    readonly BigBulb bulb = new();
     readonly FillSlider brightSlider = new("Brightness", showText: false, height: 44) { Minimum = 1, Maximum = 100, LargeChange = 10 };
     readonly FillSlider warmSlider = new("Warmth", showText: false, height: 44) { Minimum = 0, Maximum = 100, LargeChange = 10 };
     readonly TextBlock brightValue = PillText(), warmValue = PillText();
@@ -142,13 +142,13 @@ sealed class LightCard : DeviceHomeCard
 
     public LightCard(DeviceSession device) : base(device)
     {
-        Card.Art = bulb;
+        Card.Art = new Viewbox { Height = 122, VerticalAlignment = VerticalAlignment.Center, Child = bulb };
         brightSlider.ValueChanged += v =>
         {
             Use();
             Device.SetBrightness((int)v);
         };
-        // Warmth drives the bulb's colour, the card's light, the status, the chip and the house window.
+        // Warmth drives the bulb's colour, the card's light, the status, the chip and the house's lamp.
         warmSlider.ValueChanged += v =>
         {
             Use();
@@ -180,12 +180,11 @@ sealed class LightCard : DeviceHomeCard
         if (!brightSlider.IsDragging) brightSlider.Value = Math.Max(1, level);
         brightSlider.Text = brightValue.Text = known ? $"{Math.Max(1, level)}%" : "--";
         brightSlider.SetColours(p, Paint.Brush(0xFFFFFF, 0x1A),
-            on ? FillSlider.FillOf(amber, 0x55 / 255.0, 0xCC / 255.0) : Paint.Brush(0xFFFFFF, 0x38), Paint.Hex(0xFFFFFF));
+            on ? FillSlider.FillOf(st!.IsColour ? colour : amber, 0x55 / 255.0, 0xCC / 255.0) : Paint.Brush(0xFFFFFF, 0x38), Paint.Hex(0xFFFFFF));
         int temp = st?.Temp ?? 0;
         if (!warmSlider.IsDragging) warmSlider.Value = temp;
         warmSlider.Text = warmValue.Text = temp < 35 ? "Warm" : temp < 70 ? "Neutral" : "Cool";
-        warmSlider.SetColours(p, Draw.Gradient(new(0, 0), new(1, 0), (0, Paint.Hex(0xE8892A)), (0.4, Paint.Hex(0xFFD9A3)), (0.62, Paint.Hex(0xFFF3E2)), (1, Paint.Hex(0xBBD3FA))),
-            null, Paint.Hex(0x1B1B1B));
+        warmSlider.SetColours(p, FillSlider.WarmthTrack, null, Paint.Hex(0x1B1B1B));
         brightSlider.IsEnabled = warmSlider.IsEnabled = known && !music;
         // In colour mode warmth isn't in use: it fades back until it's moved (which switches to white).
         if (known && !music) warmSlider.Opacity = st!.IsColour ? 0.6 : 1;
@@ -297,24 +296,22 @@ sealed class OtherCard : DeviceHomeCard
 {
     static readonly Color Teal = Paint.Hex(0x2BB5A8);
 
-    readonly Microsoft.UI.Xaml.Shapes.Path[] icon;
+    readonly Grid art = new();
     readonly StackPanel body = new() { MinHeight = 196, Spacing = 18, VerticalAlignment = VerticalAlignment.Center };
     readonly List<Action<DeviceState?>> updates = [];
     IReadOnlyList<Feature>? built;
 
     public OtherCard(DeviceSession device) : base(device)
     {
-        var (box, strokes) = Draw.LineIcon(DeviceLook.Plug, 88, 1.2);
-        box.HorizontalAlignment = HorizontalAlignment.Center;
-        box.VerticalAlignment = VerticalAlignment.Center;
-        icon = strokes;
-        Card.Art = box;
+        Card.Art = art;
         Card.Body = body;
     }
 
     void Build(IReadOnlyList<Feature> features)
     {
         built = features;
+        art.Children.Clear();
+        art.Children.Add(Pictures.Image(DeviceLook.Picture(Device.Kind, features), 160, 112));
         body.Children.Clear();
         updates.Clear();
         var readings = new AdaptiveGrid { MinItemWidth = 90, MaxColumns = 3, ColumnSpacing = 8, RowSpacing = 12 };
@@ -365,7 +362,7 @@ sealed class OtherCard : DeviceHomeCard
             else if (f is ChoiceFeature c && c.Options.FirstOrDefault(o => o.Value == state?.Text(f.Key)) is { } o) chips.Add($"{f.Name}: {o.Name.ToLowerInvariant()}");
         }
         Card.SetChips([.. chips]);
-        Draw.Tint(icon, on ? Paint.Hex(0xFFFFFF) : Paint.Hex(0xFFFFFF, 0x73));
+        art.Opacity = on ? 1 : 0.6;
         if (on) Card.SetScene(Paint.Hex(0x1F6F68), Paint.Hex(0x17443F), Paint.Hex(0x0F2422), Paint.Hex(0x7FE5DA, 0x55), 0.22, 0.9, 0.4);
         else Card.SetScene(Paint.Hex(0x3A3B3F), Paint.Hex(0x26272B), Paint.Hex(0x1C1D20), null);
     }

@@ -29,3 +29,6 @@ snapshot.json
 
 # Release zips from build.ps1 -Zip
 out/
+
+# Gemini's full-size pictures (art/make.ps1 turns them into the app's). Too big for the repository.
+/art/originals/

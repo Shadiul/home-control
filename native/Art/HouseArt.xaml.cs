@@ -13,8 +13,13 @@ public sealed partial class HouseArt : UserControl
     {
         Moon.Visibility = Stars.Visibility = night ? Visibility.Visible : Visibility.Collapsed;
         Sun.Visibility = night ? Visibility.Collapsed : Visibility.Visible;
-        Glow.Fill = lightOn ? Draw.Radial((0, Paint.WithAlpha(lightColour, 0.25 + 0.5 * level)), (1, Paint.WithAlpha(lightColour, 0))) : null;
-        Window.Fill = new SolidColorBrush(lightOn ? lightColour : Paint.Hex(0x22375E));
+        Dusk.Visibility = Panes.Visibility = night ? Visibility.Visible : Visibility.Collapsed;
+        Dusk.Opacity = lightOn ? 0.42 - 0.17 * level : 0.55; // a lit lamp brightens the whole room a little
+        Lamp.Visibility = Glow.Visibility = lightOn ? Visibility.Visible : Visibility.Collapsed;
+        Lamp.Foreground = new SolidColorBrush(Paint.Mix(lightColour, Paint.Hex(0xFFFFFF), 0.35));
+        Lamp.Opacity = 0.7 + 0.3 * level;
+        Glow.Foreground = new SolidColorBrush(lightColour);
+        Glow.Opacity = (night ? 0.35 : 0.25) + 0.35 * level;
         AcAir.Visibility = acOn ? Visibility.Visible : Visibility.Collapsed;
     }
 }

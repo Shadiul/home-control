@@ -31,12 +31,7 @@ public sealed partial class SpeakerCone : Canvas
             Fill = Draw.Radial((0, violet), (0.5, violet), (0.66, Paint.WithAlpha(violet, 0.5)), (1, Paint.WithAlpha(violet, 0))),
         };
         Children.Add(Draw.At(glow, Cx - 118, Cy - 118));
-        Children.Add(Circle(62, Paint.Brush(0x1B1D21), Paint.Brush(0x3A3E45), 3));
-        Children.Add(Circle(54, null, Paint.Brush(0x2C3036), 5));
-        Children.Add(Circle(48, Draw.Radial(new(0.45, 0.4), 0.65, 0.65,
-            (0, Paint.Hex(0x4A4F57)), (0.7, Paint.Hex(0x23262B)), (1, Paint.Hex(0x121417))), null, 0));
-        Children.Add(Circle(16, Draw.Radial(new(0.4, 0.35), 0.7, 0.7, (0, Paint.Hex(0x8A8F98)), (1, Paint.Hex(0x2E3238))), null, 0));
-        Children.Add(Draw.At(new Ellipse { Width = 8, Height = 8, Fill = Paint.Brush(0xFFFFFF, 0x40) }, 166, 88));
+        Children.Add(Draw.At(Pictures.Image("speaker-cone", 132, 132), Cx - 66, Cy - 66));
 
         // Breathing: the glow swells from about 70 to 86 and back every 2.6 seconds.
         foreach (var axis in new[] { "ScaleX", "ScaleY" })
@@ -57,9 +52,6 @@ public sealed partial class SpeakerCone : Canvas
         };
         Show(false);
     }
-
-    static Ellipse Circle(double r, Brush? fill, Brush? stroke, double width) =>
-        Draw.At(new Ellipse { Width = r * 2, Height = r * 2, Fill = fill, Stroke = stroke, StrokeThickness = width }, Cx - r, Cy - r);
 
     public void Show(bool running)
     {

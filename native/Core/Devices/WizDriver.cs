@@ -94,10 +94,10 @@ public sealed class WizDevice : IDeviceLink, IConnectionCheck
     {
         var f = new List<Feature> { new ToggleFeature(Keys.Power, "Power") };
         if (what == WizClass.Socket) return f;
-        if (what == WizClass.Colour) f.Add(new ChoiceFeature(Keys.LightMode, "Light", [new("white", "White"), new("colour", "Colour")]));
+        if (what == WizClass.Colour) f.Add(new ChoiceFeature(Keys.LightMode, "Light", [new("white", "White"), new("colour", "Color")]));
         f.Add(new RangeFeature(Keys.Brightness, "Brightness", lowest, 100, Unit: "%"));
         if (what != WizClass.DimmableWhite) f.Add(new RangeFeature(Keys.WhiteTemp, "Warmth", 0, 100));
-        if (what == WizClass.Colour) f.Add(new ColourFeature(Keys.Colour, "Colour"));
+        if (what == WizClass.Colour) f.Add(new ColourFeature(Keys.Colour, "Color"));
         var scenes = Wiz.Scenes.Where(s => what == WizClass.Colour || (what == WizClass.TunableWhite ? s.Tunable : s.Dimmable));
         f.Add(new ChoiceFeature(Keys.Effect, "Scene", [new(NoEffect, "None"), .. scenes.Select(s => new Choice(s.Id.ToString(CultureInfo.InvariantCulture), s.Name))])
         {

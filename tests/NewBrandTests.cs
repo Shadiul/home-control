@@ -23,7 +23,7 @@ public class WizTests
         using var wiz = new FakeWiz();
         var driver = new WizDriver(wiz.Port, [IPAddress.Loopback], 200);
         var found = Assert.Single(await driver.FindAsync([]));
-        Assert.Equal((Kinds.Light, "a8bb50112233", "WiZ colour light", "127.0.0.1", null), (found.Kind, found.HardwareId, found.Name, found.Address, found.Needs));
+        Assert.Equal((Kinds.Light, "a8bb50112233", "WiZ color light", "127.0.0.1", null), (found.Kind, found.HardwareId, found.Name, found.Address, found.Needs));
         var record = await driver.AddAsync(found);
         Assert.Equal(("2200", "6500", "10", ""), (record.Get("kelvin_min"), record.Get("kelvin_max"), record.Get("min_dimming"), record.Name));
 

@@ -3,7 +3,6 @@ using HomeControl.Controls;
 using HomeControl.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Path = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace HomeControl.Pages;
 
@@ -12,16 +11,13 @@ public sealed partial class DevicePage : Page, IDevicePage
 {
     static DeviceHub Hub => App.Instance!.Devices;
 
-    readonly Path[] icon;
+    string picture = "";
     bool syncing;
 
     public DevicePage()
     {
         syncing = true; // controls raise change events while the XAML loads
         InitializeComponent();
-        var (box, strokes) = Draw.LineIcon(DeviceLook.Plug, 28, 1.6);
-        icon = strokes;
-        Badge.Child = box;
         syncing = false;
 
         Tabs.Changed += Sync;
@@ -57,8 +53,9 @@ public sealed partial class DevicePage : Page, IDevicePage
             PowerSwitch.IsOn = on;
             VisualStateManager.GoToState(PowerSwitch, on ? "On" : "Off", false); // after a theme change it can keep showing the old state
             PowerText.Text = st == null ? "" : on ? "On" : "Off";
-            Badge.Background = Palette.B(on ? p.Accent : p.Dark ? Paint.Hex(0x383838) : Paint.Hex(0xEFEFEF));
-            Draw.Tint(icon, on ? p.OnAccent : p.Text2);
+            Badge.Background = Palette.B(on ? Paint.WithAlpha(p.Accent, 0.3) : p.Dark ? Paint.Hex(0x383838) : Paint.Hex(0xEFEFEF));
+            if (DeviceLook.Picture(device.Kind, device.Features) is var file && file != picture) Badge.Child = Pictures.Image(picture = file, 54, 54);
+            Badge.Child.Opacity = on ? 1 : 0.75;
 
             Cards.Show(device, device.Features.Where(f => f.Key != Keys.Power).ToList(), p);
         }

@@ -87,6 +87,7 @@ public partial class App : Application
         }
         Devices.Start();
         Updates.Start();
+        if (TrayAvailable) _ = PreparePanelAsync();
         if (!args.Contains("--minimized") || !TrayAvailable) Window.ShowAndFocus();
         if (selfTest != null) _ = RunSelfTestAsync(selfTest);
     }
@@ -101,13 +102,40 @@ public partial class App : Application
 
     QuickPanel? quickPanel;
 
-    /// <summary>The notification-area icon was clicked: open or close the quick panel.</summary>
-    public void ToggleQuickPanel()
+    /// <summary>How long after the icon is pressed the quick panel stays invisible, in ms: a second press within it opens the app
+    /// instead. Most of it passes while the button is let go and the panel draws, so a single click still feels immediate.</summary>
+    const int SecondClickTime = 180;
+    long pressedAt;
+
+    /// <summary>The mouse button went down on the notification-area icon (on any thread).</summary>
+    public void OnTrayPress() => Interlocked.Exchange(ref pressedAt, Environment.TickCount64);
+
+    /// <summary>The notification-area icon was clicked: close the quick panel, or open it unless a second click follows.</summary>
+    public void OnTrayClick()
     {
         quickPanel ??= new QuickPanel();
-        quickPanel.Toggle();
+        if (quickPanel.CloseByClick()) return;
+        quickPanel.Open((int)Math.Max(0, SecondClickTime - (Environment.TickCount64 - Interlocked.Read(ref pressedAt))));
     }
 
+    /// <summary>The icon was double-clicked: open the app, and not the quick panel.</summary>
+    public void OpenFromTray()
+    {
+        quickPanel?.HidePanel();
+        Window.ShowAndFocus();
+    }
+
+    /// <summary>Makes the quick panel once the app has settled, so the first click doesn't wait for it.</summary>
+    async Task PreparePanelAsync()
+    {
+        await Task.Delay(4000);
+        UI.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (quickPanel != null || quitting) return;
+            quickPanel = new QuickPanel();
+            quickPanel.Prepare();
+        });
+    }
     public void ToggleWindow()
     {
         if (Window.AppWindow.IsVisible && Window.IsForeground) Window.AppWindow.Hide();

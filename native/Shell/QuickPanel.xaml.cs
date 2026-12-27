@@ -8,6 +8,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Graphics;
@@ -84,8 +85,7 @@ public sealed partial class QuickPanel : Window
     readonly BigBulb bulb = new();
     readonly AcFrontArt acArt = new();
     readonly SpeakerCone speaker = new();
-    readonly Path[] plug;
-    readonly Viewbox bulbFrame, acFrame, speakerFrame, plugFrame;
+    readonly Viewbox bulbFrame, acFrame, speakerFrame;
     readonly DispatcherQueueTimer saveTimer;
     readonly Dictionary<string, string> lastFan = []; // per unit, the speed to go back to when Auto is turned off
     Tab? current;
@@ -105,12 +105,11 @@ public sealed partial class QuickPanel : Window
         bulbFrame = new Viewbox { Height = 105, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 11, 0, 0), Child = bulb };
         acFrame = new Viewbox { Height = 120, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0), Child = acArt };
         speakerFrame = new Viewbox { Height = 150, VerticalAlignment = VerticalAlignment.Top, Child = speaker };
-        (plugFrame, plug) = Draw.LineIcon(DeviceLook.Plug, 92, 1.2);
-        plugFrame.VerticalAlignment = VerticalAlignment.Top;
-        plugFrame.Margin = new Thickness(0, 14, 0, 0);
         AppWindow.Title = AppInfo.Name;
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "icon.ico"));
         AppWindow.IsShownInSwitchers = false;
+        WinIntegration.SetInvisible(hwnd, true);
+        WinIntegration.TurnOffTransitions(hwnd); // it has its own, shorter one
         if (AppWindow.Presenter is OverlappedPresenter p)
         {
             p.SetBorderAndTitleBar(true, false); // Windows 11 gives it rounded corners and a shadow, like its own flyouts
@@ -119,7 +118,7 @@ public sealed partial class QuickPanel : Window
         }
         Activated += (_, e) =>
         {
-            if (e.WindowActivationState == WindowActivationState.Deactivated && AppWindow.IsVisible) HidePanel();
+            if (e.WindowActivationState == WindowActivationState.Deactivated && open) HidePanel();
         };
         AppWindow.Closing += (_, e) =>
         {
@@ -141,38 +140,77 @@ public sealed partial class QuickPanel : Window
 
     // ------------------------------------------------------------ showing and hiding
 
-    public bool IsOpen => AppWindow.IsVisible;
+    // The window is made and drawn ahead, and kept invisible until it's opened: Windows would show it empty at first,
+    // and a second click can still turn the first into a double-click, which opens the app instead.
 
-    /// <summary>The notification-area icon was clicked.</summary>
-    public void Toggle()
+    bool open;
+    int turn; // counts openings and closings, so an opening can tell it was overtaken
+
+    /// <summary>The notification-area icon was clicked. True when that closed the panel, false when it wasn't open.</summary>
+    public bool CloseByClick()
     {
-        if (AppWindow.IsVisible)
+        if (open)
         {
             HidePanel();
-            return;
+            return true;
         }
         // The click that took the focus away has already closed it: don't open it straight back up.
-        if (Environment.TickCount64 - hiddenAt < 350) return;
-        ShowPanel();
+        return Environment.TickCount64 - hiddenAt < 350;
     }
 
-    void ShowPanel()
+    /// <summary>Draws the panel once without showing it, so it opens quickly the first time too.</summary>
+    public async void Prepare()
     {
-        ApplyTheme(Host.Config.Theme);
-        Place();
-        AppWindow.Show();
-        ShowTab();
+        int mine = ++turn;
+        await DrawAsync();
+        if (mine == turn) AppWindow.Hide();
+    }
+
+    /// <summary>Shows the panel when it's drawn, and no sooner than after <paramref name="wait"/> ms.</summary>
+    public async void Open(int wait)
+    {
+        int mine = ++turn;
+        await Task.WhenAll(DrawAsync(), Task.Delay(wait));
+        if (mine != turn) return;
+        open = true;
+        SlideIn();
+        WinIntegration.SetInvisible(hwnd, false);
         Activate();
         WinIntegration.SetForegroundWindow(hwnd);
     }
 
-    void HidePanel()
+    async Task DrawAsync()
     {
-        hiddenAt = Environment.TickCount64;
+        ApplyTheme(Host.Config.Theme);
+        Place();
+        AppWindow.Show(false); // still invisible, and it doesn't take the focus
+        if (current is { Device: null }) ShowTab(); // lists the sound sources again
+        else Refresh();
+        await Task.WhenAny(MainWindow.DrawnAsync(), Task.Delay(250));
+    }
+
+    /// <summary>A short rise into place, unless animations are turned off in Windows.</summary>
+    void SlideIn()
+    {
+        if (!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled) return;
+        ElementCompositionPreview.SetIsTranslationEnabled(Root, true);
+        var visual = ElementCompositionPreview.GetElementVisual(Root);
+        var rise = visual.Compositor.CreateScalarKeyFrameAnimation();
+        rise.InsertKeyFrame(0, 10);
+        rise.InsertKeyFrame(1, 0, visual.Compositor.CreateCubicBezierEasingFunction(new(0, 0), new(0, 1)));
+        rise.Duration = TimeSpan.FromMilliseconds(90);
+        visual.StartAnimation("Translation.Y", rise);
+    }
+
+    public void HidePanel()
+    {
+        turn++;
+        if (open) hiddenAt = Environment.TickCount64;
+        open = false;
+        WinIntegration.SetInvisible(hwnd, true);
         AppWindow.Hide();
         speaker.Show(false); // no animation while hidden
     }
-
     void ApplyTheme(string theme) => Root.RequestedTheme = theme switch
     {
         "light" => ElementTheme.Light,
@@ -379,7 +417,7 @@ public sealed partial class QuickPanel : Window
             });
             swatches.Add(tile);
         }
-        AddGroup("Colour", 8, swatches);
+        AddGroup("Color", 8, swatches);
     }
 
     void BuildScenes(DeviceSession light, IReadOnlyList<LightScene> all)
@@ -550,7 +588,10 @@ public sealed partial class QuickPanel : Window
     /// <summary>Sliders, then switches, then choices. What it measures is in the line under its name.</summary>
     void BuildOther(DeviceSession device)
     {
-        ArtHost.Content = plugFrame;
+        var picture = Pictures.Image(DeviceLook.Picture(device.Kind, device.Features), 180, 112);
+        picture.VerticalAlignment = VerticalAlignment.Top;
+        picture.Margin = new Thickness(0, 10, 0, 0);
+        ArtHost.Content = picture;
         foreach (var f in device.Features.OfType<RangeFeature>())
         {
             var slider = new FillSlider(f.Name) { Minimum = f.Min, Maximum = f.Max, SmallChange = Math.Max(1, f.Step), LargeChange = Math.Max(1, (f.Max - f.Min) / 10) };
@@ -582,7 +623,7 @@ public sealed partial class QuickPanel : Window
         string status = device.StatusKind != "ok" || st == null ? device.StatusText : string.Join(" · ", parts);
         if (on) SetStage(Paint.Hex(0x1F6F68), Paint.Hex(0x2F9C92), null, device.Name, status, true, $"Turn {device.Name} off", hasPower, p);
         else SetStage(Paint.Hex(0x4A4F57), Paint.Hex(0x2B2E33), null, device.Name, status, false, $"Turn {device.Name} on", hasPower && st != null, p);
-        Draw.Tint(plug, on ? Paint.Hex(0xFFFFFF) : Paint.Hex(0xFFFFFF, 0x80));
+        if (ArtHost.Content is Image picture) picture.Opacity = on ? 1 : 0.6;
         AutomationProperties.SetName(ArtHost, $"{device.Name}{(on ? ", on" : ", off")}");
         SetWash(Teal, on);
     }
@@ -650,7 +691,7 @@ public sealed partial class QuickPanel : Window
             });
             pulses.Add(tile);
         }
-        AddGroup("Pulse colour", 8, pulses, () => Prefs.Style == "pulse" ? "Pulse colour" : "Pulse colour · for the Pulse style");
+        AddGroup("Pulse color", 8, pulses, () => Prefs.Style == "pulse" ? "Pulse color" : "Pulse color · for the Pulse style");
 
         // What to listen to
         var heading = new TextBlock { Text = "Listen to", FontSize = 12, LineHeight = 16 };
@@ -833,6 +874,7 @@ public sealed partial class QuickPanel : Window
     {
         AppWindow.MoveAndResize(new RectInt32(-30000, -30000, (int)(PanelWidth * WinIntegration.GetDpiForWindow(hwnd) / 96.0),
                                               (int)(PanelHeight * WinIntegration.GetDpiForWindow(hwnd) / 96.0)));
+        WinIntegration.SetInvisible(hwnd, false);
         AppWindow.Show();
         await Task.Delay(800);
         foreach (var theme in new[] { "light", "dark" })

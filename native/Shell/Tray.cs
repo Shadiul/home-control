@@ -12,7 +12,7 @@ sealed class RelayCommand(Action run) : ICommand
     public void Execute(object? parameter) => run();
 }
 
-/// <summary>Notification-area icon: click opens the quick panel, right-click gives a menu of quick actions.</summary>
+/// <summary>Notification-area icon: click opens the quick panel, double-click opens the app, right-click gives a menu of quick actions.</summary>
 sealed class Tray : IDisposable
 {
     readonly TaskbarIcon icon;
@@ -31,14 +31,19 @@ sealed class Tray : IDisposable
         icon = new TaskbarIcon
         {
             ToolTipText = AppInfo.Name,
-            Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "icon.ico")),
+            Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "tray.ico"), WinIntegration.SmallIconSize, WinIntegration.SmallIconSize),
             ContextMenuMode = ContextMenuMode.PopupMenu,
             ContextFlyout = menu,
             NoLeftClickDelay = true,
-            LeftClickCommand = OnUi(app.ToggleQuickPanel),
+            LeftClickCommand = OnUi(app.OnTrayClick), // the panel allows for a second click itself
+            DoubleClickCommand = OnUi(app.OpenFromTray),
         };
         Update();
         icon.ForceCreate(false); // false: don't put the app in Windows' efficiency mode (music sync needs the CPU)
+        icon.TrayIcon.MessageWindow.MouseEventReceived += (_, e) =>
+        {
+            if (e.MouseEvent == H.NotifyIcon.Core.MouseEvent.IconLeftMouseDown) app.OnTrayPress();
+        };
 
         app.Devices.Changed += Update;
         app.Devices.ListChanged += Update;

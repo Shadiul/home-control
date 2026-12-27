@@ -1,6 +1,6 @@
 # Third-party notices
 
-Home Control includes code ported from, or ships with, the projects below. Each is used under its own licence.
+Home Control includes code ported from, or ships with, the projects below. Each is used under its own license.
 
 ## TinyTuya (MIT)
 
@@ -31,6 +31,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Artwork
+
+The app icon and the pictures in `native/Assets/Art` were generated with Google Gemini for this project, then cut out and
+resized. `art/README.md` has the prompts.
+
 ## References
 
 No code from these is included, but the protocols were checked against them:
@@ -41,11 +46,11 @@ No code from these is included, but the protocols were checked against them:
 
 ## Libraries (NuGet packages, included in release builds)
 
-| Library | Licence | Copyright |
+| Library | License | Copyright |
 | --- | --- | --- |
 | [NAudio](https://github.com/naudio/NAudio) (NAudio.Wasapi) | MIT | Copyright 2008-2026 Mark Heath |
 | [H.NotifyIcon](https://github.com/HavenDV/H.NotifyIcon) (H.NotifyIcon.WinUI) | MIT | Copyright (c) 2020 havendv |
 | [Windows Community Toolkit](https://github.com/CommunityToolkit/Windows) (SettingsControls) | MIT | Copyright © .NET Foundation and Contributors |
-| [Windows App SDK](https://github.com/microsoft/WindowsAppSDK) and .NET | Microsoft's licences for each | Copyright © Microsoft Corporation |
+| [Windows App SDK](https://github.com/microsoft/WindowsAppSDK) and .NET | Microsoft's licenses for each | Copyright © Microsoft Corporation |
 
-The full MIT licence text above applies to each MIT library, with its own copyright line.
+The full MIT license text above applies to each MIT library, with its own copyright line.
